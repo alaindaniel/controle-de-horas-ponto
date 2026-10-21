@@ -3,40 +3,61 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Sistema de Controle de Ponto e Gestão de Horas</title>
-  <meta name="description" content="Sistema completo de gestão de ponto, banco de horas, folha de ponto e admissão de funcionários.">
+  <title>Sistema de Controle de Ponto e Gestão de Horas - SaaS</title>
+  <meta name="description" content="Sistema completo de gestão de ponto, banco de horas, folha de ponto e admissão de funcionários para múltiplos assinantes.">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/auth-admin.css">
   <!-- html2pdf para exportação PDF autônoma e offline -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 </head>
 <body>
 
-  <!-- HEADER PRINCIPAL -->
-  <header class="app-header">
+  <!-- FAIXA DE PERSONIFICAÇÃO (QUANDO ADMIN ACESSA A EMPRESA) -->
+  <div id="impersonation-banner" class="impersonation-banner" style="display: none;">
+    <div>
+      <span>👁️ <strong>Modo Administrador:</strong> Você está acessando a empresa: </span>
+      <span id="impersonation-company-name" style="text-decoration: underline;"></span>
+    </div>
+    <button class="btn btn-secondary btn-sm" id="btn-exit-impersonation">⬅️ Sair da Empresa e Voltar ao Painel Admin</button>
+  </div>
+
+  <!-- HEADER PRINCIPAL (OCULTO NA TELA DE LOGIN) -->
+  <header class="app-header" id="main-app-header" style="display: none;">
     <div class="header-top">
       <div class="brand-section">
         <div class="brand-icon">⏱️</div>
         <div>
           <h1 class="brand-title">PontoGestão Pro</h1>
-          <p class="brand-subtitle">Controle de Horas, Ponto & Admissão</p>
+          <p class="brand-subtitle">Controle de Horas, Ponto & Gestão SaaS</p>
         </div>
       </div>
 
-      <div class="company-badge-header">
-        <span class="empresa-name" id="hdr-empresa-name">VIA TAQUALITO COMÉRCIO DE ALIMENTOS LTDA</span>
+      <div class="company-badge-header" id="header-company-info">
+        <span class="empresa-name" id="hdr-empresa-name">Minha Empresa</span>
         <span class="cycle-info" id="hdr-cycle-info">Ciclo: 21/06/2026 a 21/07/2026</span>
         <button class="btn btn-secondary btn-sm" id="btn-edit-company" title="Editar dados da Empresa">⚙️ Configurações</button>
       </div>
 
       <div class="header-actions">
+        <div id="user-session-badge" style="display: flex; align-items: center; gap: 6px; background: var(--bg-muted); padding: 4px 10px; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">
+          <span style="font-size: 0.8rem; color: var(--text-muted);">Usuário:</span>
+          <span id="badge-user-name" style="font-size: 0.85rem; font-weight: 700; color: var(--color-primary);"></span>
+        </div>
+        <button class="btn btn-secondary btn-sm" id="btn-open-change-password" title="Alterar Senha de Acesso">🔑 Alterar Senha</button>
         <button class="btn btn-secondary btn-sm" id="btn-export-backup" title="Exportar Backup dos Dados">💾 Backup</button>
         <button class="btn btn-secondary btn-sm" id="btn-import-backup" title="Restaurar Backup">📂 Restaurar</button>
         <input type="file" id="file-import-backup" accept=".json" style="display:none">
+        <button class="btn btn-danger btn-sm" id="btn-logout" title="Sair do Sistema">🚪 Sair</button>
       </div>
     </div>
 
     <!-- BARRA DE NAVEGAÇÃO ENTRE MÓDULOS -->
-    <nav class="app-nav">
+    <nav class="app-nav" id="main-app-nav">
+      <!-- Aba especial exclusiva do Administrador -->
+      <button class="nav-tab" data-target="view-admin" id="tab-nav-admin" style="display: none; background: #fef3c7; color: #92400e; font-weight: 700;">
+        <span>👑</span> Painel Admin (Assinantes)
+      </button>
+
       <button class="nav-tab active" data-target="view-home" id="tab-nav-home">
         <span>🏠</span> Início / Funcionários
       </button>
@@ -59,9 +80,136 @@
   <main class="app-main" id="app-main-content">
 
     <!-- ====================================================================
+         VIEW 0: TELA DE LOGIN (AUTENTICAÇÃO POR CNPJ, RAZÃO OU EMAIL)
+         ==================================================================== -->
+    <section class="view-section active" id="view-login">
+      <div class="login-container">
+        <div class="login-card">
+          <div class="login-header">
+            <div class="login-brand-icon">⏱️</div>
+            <h2 class="login-title">PontoGestão Pro</h2>
+            <p class="login-subtitle">Acesso Seguro ao Sistema de Ponto & Gestão</p>
+          </div>
+
+          <div class="login-alert" id="login-error-msg"></div>
+
+          <form id="form-login">
+            <div class="form-group">
+              <label class="form-label" for="login-identifier">CNPJ, Razão Social ou E-mail</label>
+              <input type="text" id="login-identifier" class="form-control" placeholder="CNPJ, Razão Social ou E-mail" required autofocus>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="login-password">Senha de Acesso</label>
+              <input type="password" id="login-password" class="form-control" placeholder="Digite sua senha" required>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-lg" id="btn-submit-login" style="width: 100%; margin-top: 10px;">
+              Entrar no Sistema
+            </button>
+          </form>
+
+          <div class="login-demo-box">
+            <strong>🔑 Credenciais de Demonstração / Acesso:</strong>
+            <ul>
+              <li><strong>Assinante Demo:</strong> <code>64.864.904/0001-48</code> | Senha: <code>123456</code></li>
+              <li><strong>Administrador:</strong> <code>admin</code> | Senha: <code>admin123</code></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         VIEW 0.1: PAINEL ADMINISTRATIVO (SUPER ADMIN)
+         ==================================================================== -->
+    <section class="view-section" id="view-admin">
+      <div class="admin-header-toolbar">
+        <div>
+          <h2 style="font-size: 1.4rem; font-weight: 800; color: var(--color-primary);">👑 Painel de Controle dos Assinantes</h2>
+          <p style="color: var(--text-muted); font-size: 0.85rem;">Gerencie empresas clientes, controle mensalidades, planos e permissões de acesso</p>
+        </div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <button class="btn btn-success" id="btn-admin-new-tenant">➕ Novo Assinante</button>
+          <button class="btn btn-secondary" id="btn-admin-change-pass">🔑 Alterar Senha de Admin</button>
+          <button class="btn btn-secondary" id="btn-admin-export-global">💾 Backup Geral SaaS</button>
+          <button class="btn btn-secondary" id="btn-admin-import-global">📂 Restaurar Base</button>
+          <input type="file" id="file-import-global" accept=".json" style="display: none;">
+        </div>
+      </div>
+
+      <!-- KPIs do SaaS -->
+      <div class="admin-kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-icon primary">🏢</div>
+          <div class="kpi-data">
+            <div class="kpi-label">Total Assinantes</div>
+            <div class="kpi-value" id="kpi-total-tenants">0</div>
+          </div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-icon success">✅</div>
+          <div class="kpi-data">
+            <div class="kpi-label">Assinantes Ativos</div>
+            <div class="kpi-value" id="kpi-active-tenants" style="color: var(--color-success);">0</div>
+          </div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-icon danger">⛔</div>
+          <div class="kpi-data">
+            <div class="kpi-label">Bloqueados / Suspensos</div>
+            <div class="kpi-value" id="kpi-blocked-tenants" style="color: var(--color-danger);">0</div>
+          </div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-icon warning">💰</div>
+          <div class="kpi-data">
+            <div class="kpi-label">Receita Estimada (MRR)</div>
+            <div class="kpi-value" id="kpi-mrr-estimate" style="color: var(--color-accent); font-size: 1.25rem;">R$ 0,00</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tabela de Gestão de Assinantes -->
+      <div class="card">
+        <div class="card-header">
+          <h3 class="card-title">Empresas Cadastradas</h3>
+        </div>
+        <div class="admin-search-bar">
+          <input type="text" id="admin-search-input" class="form-control admin-search-input" placeholder="🔍 Buscar por Razão Social, CNPJ ou E-mail...">
+          <select id="admin-filter-status" class="form-control" style="width: auto; min-width: 160px;">
+            <option value="todos">Todos os Status</option>
+            <option value="ativo">Somente Ativos</option>
+            <option value="bloqueado">Somente Bloqueados</option>
+          </select>
+        </div>
+
+        <div class="admin-table-wrapper">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>Razão Social</th>
+                <th>CNPJ</th>
+                <th>E-mail</th>
+                <th>Plano</th>
+                <th>Mensalidade</th>
+                <th>Vencimento</th>
+                <th>Status</th>
+                <th style="text-align: center;">Ações</th>
+              </tr>
+            </thead>
+            <tbody id="admin-tenants-tbody">
+              <!-- Renderizado dinamicamente via JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
          VIEW 1: INÍCIO (HOME) & FUNCIONÁRIOS
          ==================================================================== -->
-    <section class="view-section active" id="view-home">
+    <section class="view-section" id="view-home">
       <div class="home-grid">
         <!-- Card Lateral: Dados da Empresa & Ciclo -->
         <div class="card company-settings-card">
@@ -555,6 +703,173 @@
        MODAIS E DIÁLOGOS
        ==================================================================== -->
 
+  <!-- Modal: Alterar Senha do Administrador -->
+  <div class="modal-backdrop" id="modal-change-admin-password">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 class="modal-title">🔑 Alterar Senha do Administrador</h3>
+        <button class="btn btn-sm btn-secondary btn-close-modal">✖</button>
+      </div>
+      <form id="form-change-admin-password">
+        <div class="modal-body">
+          <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 14px;">
+            Para sua segurança, informe sua senha atual antes de definir uma nova senha para a área de admin.
+          </p>
+          <div class="form-group">
+            <label class="form-label" for="admin-pass-current">Senha Atual do Admin *</label>
+            <input type="password" id="admin-pass-current" class="form-control" required placeholder="Digite a senha atual">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="admin-pass-new">Nova Senha de Admin *</label>
+            <input type="password" id="admin-pass-new" class="form-control" required placeholder="Mínimo 5 caracteres" minlength="5">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="admin-pass-confirm">Confirmar Nova Senha *</label>
+            <input type="password" id="admin-pass-confirm" class="form-control" required placeholder="Repita a nova senha">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary btn-close-modal">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Salvar Nova Senha</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Alterar Senha da Empresa (Minha Conta) -->
+  <div class="modal-backdrop" id="modal-change-company-password">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 class="modal-title">🔑 Alterar Minha Senha de Acesso</h3>
+        <button class="btn btn-sm btn-secondary btn-close-modal">✖</button>
+      </div>
+      <form id="form-change-company-password">
+        <div class="modal-body">
+          <div class="form-group">
+            <label class="form-label" for="company-pass-current">Senha Atual da Empresa *</label>
+            <input type="password" id="company-pass-current" class="form-control" required placeholder="Digite sua senha atual">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="company-pass-new">Nova Senha *</label>
+            <input type="password" id="company-pass-new" class="form-control" required placeholder="Mínimo 4 caracteres" minlength="4">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="company-pass-confirm">Confirmar Nova Senha *</label>
+            <input type="password" id="company-pass-confirm" class="form-control" required placeholder="Repita a nova senha">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary btn-close-modal">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Alterar Senha</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Cadastro / Edição de Assinante (Pelo Admin) -->
+  <div class="modal-backdrop" id="modal-tenant-edit">
+    <div class="modal-dialog" style="max-width: 580px;">
+      <div class="modal-header">
+        <h3 class="modal-title" id="modal-tenant-title">➕ Cadastrar Novo Assinante</h3>
+        <button class="btn btn-sm btn-secondary btn-close-modal">✖</button>
+      </div>
+      <form id="form-tenant-edit">
+        <input type="hidden" id="tenant-edit-id">
+        <div class="modal-body">
+          <div class="form-row cols-2">
+            <div class="form-group">
+              <label class="form-label" for="tenant-edit-razao">Razão Social *</label>
+              <input type="text" id="tenant-edit-razao" class="form-control" required placeholder="Nome empresarial completo">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="tenant-edit-cnpj">CNPJ *</label>
+              <input type="text" id="tenant-edit-cnpj" class="form-control" required placeholder="00.000.000/0001-00">
+            </div>
+          </div>
+
+          <div class="form-row cols-2">
+            <div class="form-group">
+              <label class="form-label" for="tenant-edit-email">E-mail de Contato *</label>
+              <input type="email" id="tenant-edit-email" class="form-control" required placeholder="contato@empresa.com">
+            </div>
+            <div class="form-group" id="tenant-password-group">
+              <label class="form-label" for="tenant-edit-password">Senha Inicial *</label>
+              <input type="text" id="tenant-edit-password" class="form-control" placeholder="Ex: 123456" value="123456">
+            </div>
+          </div>
+
+          <div class="form-row cols-3">
+            <div class="form-group">
+              <label class="form-label" for="tenant-edit-plano">Plano de Assinatura</label>
+              <select id="tenant-edit-plano" class="form-control">
+                <option value="Básico">Básico</option>
+                <option value="Profissional" selected>Profissional</option>
+                <option value="Enterprise">Enterprise</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="tenant-edit-valor">Valor Mensal (R$)</label>
+              <input type="text" id="tenant-edit-valor" class="form-control" value="R$ 149,90">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="tenant-edit-vencimento">Dia de Vencimento</label>
+              <input type="date" id="tenant-edit-vencimento" class="form-control">
+            </div>
+          </div>
+
+          <div class="form-row cols-2">
+            <div class="form-group">
+              <label class="form-label" for="tenant-edit-status">Status do Acesso</label>
+              <select id="tenant-edit-status" class="form-control">
+                <option value="ativo">Ativo (Acesso Liberado)</option>
+                <option value="bloqueado">Bloqueado (Acesso Suspenso)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="tenant-edit-iniciociclo">Início do Ciclo Padrão</label>
+              <input type="date" id="tenant-edit-iniciociclo" class="form-control">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="tenant-edit-notes">Anotações / Observações Internas</label>
+            <textarea id="tenant-edit-notes" class="form-control" rows="2" placeholder="Observações comerciais, contato do gestor, etc."></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary btn-close-modal">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Salvar Assinante</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Resetar Senha do Assinante (Pelo Admin) -->
+  <div class="modal-backdrop" id="modal-tenant-reset-password">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 class="modal-title">🔑 Resetar Senha do Assinante</h3>
+        <button class="btn btn-sm btn-secondary btn-close-modal">✖</button>
+      </div>
+      <form id="form-tenant-reset-pass">
+        <input type="hidden" id="reset-tenant-id">
+        <div class="modal-body">
+          <p style="margin-bottom: 12px; font-size: 0.85rem;">
+            Defina uma nova senha para a empresa: <strong id="reset-tenant-name">-</strong>
+          </p>
+          <div class="form-group">
+            <label class="form-label" for="reset-tenant-newpass">Nova Senha *</label>
+            <input type="text" id="reset-tenant-newpass" class="form-control" required placeholder="Digite a nova senha">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary btn-close-modal">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Atualizar Senha</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Modal 1: Diálogo folhaPonto (Seleção por Intervalo ex: 5-10) -->
   <div class="modal-backdrop" id="modal-folhaponto-dialog">
     <div class="modal-dialog">
@@ -567,7 +882,7 @@
         <div style="background: var(--bg-muted); padding: 10px; border-radius: var(--radius-sm); font-size: 0.825rem; margin-bottom: 14px;">
           <strong>Exemplo:</strong> Para imprimir o intervalo de páginas 5 a 10, digite: <code>5-10</code>.<br>
           Para imprimir uma única página, digite apenas o número (ex: <code>3</code>).<br>
-          Para imprimir todas as 22 folhas, digite: <code>1-22</code>.
+          Para imprimir todas as folhas, digite: <code>1-22</code>.
         </div>
         <div class="form-group">
           <label class="form-label" for="inp-batch-interval">Intervalo de Páginas:</label>
