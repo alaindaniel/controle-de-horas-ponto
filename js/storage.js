@@ -117,8 +117,16 @@ const StorageManager = {
     const legTimecards = localStorage.getItem(STORAGE_KEYS.LEGACY_TIMECARDS);
     const legAdmissions = localStorage.getItem(STORAGE_KEYS.LEGACY_ADMISSIONS);
 
-    const compData = legCompany ? JSON.parse(legCompany) : (typeof INITIAL_COMPANY_DATA !== 'undefined' ? INITIAL_COMPANY_DATA : {});
-    const empData = legEmployees ? JSON.parse(legEmployees) : (typeof INITIAL_EMPLOYEES !== 'undefined' ? INITIAL_EMPLOYEES : []);
+    let compData = legCompany ? JSON.parse(legCompany) : (typeof INITIAL_COMPANY_DATA !== 'undefined' ? INITIAL_COMPANY_DATA : {});
+    let empData = legEmployees ? JSON.parse(legEmployees) : (typeof INITIAL_EMPLOYEES !== 'undefined' ? INITIAL_EMPLOYEES : []);
+
+    if ((!empData || empData.length === 0) && typeof require !== 'undefined') {
+      try {
+        const d = require('./data.js');
+        if (d.INITIAL_EMPLOYEES) empData = d.INITIAL_EMPLOYEES;
+        if (d.INITIAL_COMPANY_DATA) compData = d.INITIAL_COMPANY_DATA;
+      } catch (e) {}
+    }
 
     localStorage.setItem(this.getTenantKey(tenantId, 'company'), JSON.stringify(compData));
     localStorage.setItem(this.getTenantKey(tenantId, 'employees'), JSON.stringify(empData));
@@ -654,6 +662,41 @@ const StorageManager = {
     const fresh = this.createEmptyTimecard();
     this.saveTimecard(employeeId, fresh);
     return fresh;
+  },
+
+  /**
+   * Remove um colaborador do tenant ativo e limpa seu cartão de ponto
+   */
+  removeEmployee(employeeId) {
+    const id = parseInt(employeeId, 10);
+    let employees = this.getEmployees();
+    const index = employees.findIndex(e => e.id === id);
+    if (index === -1) return { success: false, error: 'Colaborador não encontrado.' };
+
+    const removedName = employees[index].nome || `Slot #${id}`;
+
+    // Limpa os registros de ponto do colaborador
+    this.clearTimecard(id);
+
+    // Se estiver entre os 22 slots originais da planilha, reseta o slot para ficar vago
+    if (id <= 22) {
+      employees[index] = {
+        id: id,
+        nome: '',
+        funcao: '',
+        matricula: '',
+        ctps: '',
+        escala: '6x1',
+        ativo: false,
+        cadastral: {}
+      };
+    } else {
+      // Se for além do 22, remove da lista
+      employees.splice(index, 1);
+    }
+
+    this.saveEmployees(employees);
+    return { success: true, removedName, employees };
   },
 
   createEmptyTimecard() {

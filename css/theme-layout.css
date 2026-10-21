@@ -427,15 +427,26 @@ body.not-authenticated .app-main-wrapper {
   border-color: #94a3b8;
 }
 
-.btn-top-action.btn-danger-soft {
+.btn-top-action.btn-danger-soft,
+.btn-danger-soft {
   background-color: #fef2f2;
-  border-color: #fecaca;
+  border: 1px solid #fecaca;
   color: #b91c1c;
+  font-weight: 600;
 }
 
-.btn-top-action.btn-danger-soft:hover {
+.btn-top-action.btn-danger-soft:hover,
+.btn-danger-soft:hover {
   background-color: #fee2e2;
   border-color: #f87171;
+  color: #991b1b;
+}
+
+.employee-card .emp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
 }
 
 /* ==========================================================================

@@ -1114,10 +1114,74 @@
           </div>
         </div>
         <div class="modal-footer">
+          <button type="button" class="btn btn-danger btn-sm" id="btn-edit-emp-delete" style="margin-right: auto; display: none;">🗑️ Remover Colaborador</button>
           <button type="button" class="btn btn-secondary btn-close-modal">Cancelar</button>
           <button type="submit" class="btn btn-primary">Salvar Colaborador</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- Modal 4: Remoção de Colaborador com Dupla Confirmação -->
+  <div class="modal-backdrop" id="modal-confirm-remove-employee">
+    <div class="modal-dialog" style="max-width: 520px;">
+      
+      <!-- ETAPA 1: Primeira Confirmação -->
+      <div id="remove-emp-step-1">
+        <div class="modal-header" style="border-bottom: 2px solid #ef4444;">
+          <h3 class="modal-title" style="color: #b91c1c;">⚠️ Remover Colaborador (Passo 1 de 2)</h3>
+          <button class="btn btn-sm btn-secondary btn-close-modal">✖</button>
+        </div>
+        <div class="modal-body">
+          <div style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 14px; margin-bottom: 16px;">
+            <p style="color: #991b1b; font-size: 0.9rem; margin-bottom: 8px;">
+              Você solicitou a remoção do seguinte colaborador:
+            </p>
+            <div style="font-size: 1.05rem; font-weight: 800; color: #1e293b;" id="remove-step1-emp-name">-</div>
+            <div style="font-size: 0.8rem; color: #64748b; margin-top: 2px;">
+              Função: <strong id="remove-step1-emp-role">-</strong> | <span id="remove-step1-emp-slot">Slot #1</span>
+            </div>
+          </div>
+          <p style="font-size: 0.85rem; color: #475569; line-height: 1.5;">
+            Ao confirmar, todos os dados cadastrais deste colaborador e todos os registros de ponto do período serão permanentemente excluídos. O slot ficará novamente livre para novo cadastro.
+          </p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary btn-close-modal">Cancelar</button>
+          <button type="button" class="btn btn-danger" id="btn-remove-step1-next">Avançar para Confirmação Definitiva ➔</button>
+        </div>
+      </div>
+
+      <!-- ETAPA 2: Segunda Confirmação Definitiva -->
+      <div id="remove-emp-step-2" style="display: none;">
+        <div class="modal-header" style="background: #991b1b; color: white;">
+          <h3 class="modal-title" style="color: white;">🚨 Confirmação Definitiva (Passo 2 de 2)</h3>
+          <button class="btn btn-sm btn-secondary btn-close-modal" style="color: white; border-color: rgba(255,255,255,0.4);">✖</button>
+        </div>
+        <div class="modal-body">
+          <div style="background: #fff1f2; border-left: 4px solid #e11d48; padding: 12px; margin-bottom: 16px;">
+            <strong style="color: #9f1239; font-size: 0.9rem; display: block; margin-bottom: 4px;">ESTA AÇÃO É IRREVERSÍVEL!</strong>
+            <p style="font-size: 0.825rem; color: #4c0519; margin: 0;">
+              Para confirmar a exclusão de <strong id="remove-step2-emp-name">-</strong> e apagar todos os seus registros de ponto, digite exatamente a palavra <strong style="letter-spacing:1px; background:#ffe4e6; padding:1px 4px; border-radius:3px;">REMOVER</strong> no campo abaixo:
+            </p>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="inp-confirm-remove-keyword" style="font-weight: 700;">Digite REMOVER para autorizar:</label>
+            <input type="text" id="inp-confirm-remove-keyword" class="form-control" placeholder="REMOVER" autocomplete="off" style="font-weight: bold; font-size: 1.1rem; text-align: center; letter-spacing: 2px;">
+            <small id="remove-keyword-hint" style="color: #64748b; font-size: 0.75rem; margin-top: 4px; display: block;">
+              O botão de exclusão será liberado assim que você digitar a palavra corretamente.
+            </small>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" id="btn-remove-step2-back">⬅️ Voltar ao Passo 1</button>
+          <button type="button" class="btn btn-danger" id="btn-confirm-remove-final" disabled style="opacity: 0.5; cursor: not-allowed;">
+            🗑️ Excluir Definitivamente
+          </button>
+        </div>
+      </div>
+
     </div>
   </div>
 

@@ -30,6 +30,7 @@ document.addEventListener('DOMContentLoaded', () => {
     populateSelectOptions();
     bindGlobalEvents();
     bindNavigationEvents();
+    bindRemoveEmployeeEvents();
     bindAuthAndAdminEvents();
     updateAuthUI();
   }
@@ -549,6 +550,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <button class="btn btn-primary btn-sm btn-open-timecard" data-id="${emp.id}">📅 Cartão de Ponto</button>
             <button class="btn btn-secondary btn-sm btn-open-folha" data-id="${emp.id}">📄 Folha de Ponto</button>
             <button class="btn btn-secondary btn-sm btn-edit-emp" data-id="${emp.id}">✏️ Editar</button>
+            <button class="btn btn-danger-soft btn-sm btn-remove-emp" data-id="${emp.id}" title="Remover colaborador com dupla confirmação">🗑️ Remover</button>
           </div>
         `;
       } else {
@@ -585,6 +587,13 @@ document.addEventListener('DOMContentLoaded', () => {
       btn.addEventListener('click', () => {
         const id = parseInt(btn.getAttribute('data-id'), 10);
         openEmployeeEditModal(id);
+      });
+    });
+
+    grid.querySelectorAll('.btn-remove-emp').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = parseInt(btn.getAttribute('data-id'), 10);
+        openRemoveEmployeeDialog(id);
       });
     });
   }
@@ -1568,9 +1577,136 @@ document.addEventListener('DOMContentLoaded', () => {
     if (modal) modal.classList.add('active');
   }
 
+  // ==========================================================================
+  // REMOÇÃO DE COLABORADOR COM DUPLA CONFIRMAÇÃO
+  // ==========================================================================
+
+  let pendingRemoveEmployeeId = null;
+
+  function openRemoveEmployeeDialog(empId) {
+    const emp = state.employees.find(e => e.id === empId);
+    if (!emp || !emp.nome) return;
+
+    pendingRemoveEmployeeId = empId;
+
+    // Preenche etapa 1
+    const name1 = document.getElementById('remove-step1-emp-name');
+    const role1 = document.getElementById('remove-step1-emp-role');
+    const slot1 = document.getElementById('remove-step1-emp-slot');
+    if (name1) name1.textContent = emp.nome;
+    if (role1) role1.textContent = emp.funcao || 'Geral';
+    if (slot1) slot1.textContent = `Slot #${emp.id}`;
+
+    // Preenche etapa 2
+    const name2 = document.getElementById('remove-step2-emp-name');
+    if (name2) name2.textContent = emp.nome;
+
+    const inpKeyword = document.getElementById('inp-confirm-remove-keyword');
+    const btnFinal = document.getElementById('btn-confirm-remove-final');
+    if (inpKeyword) inpKeyword.value = '';
+    if (btnFinal) {
+      btnFinal.disabled = true;
+      btnFinal.style.opacity = '0.5';
+      btnFinal.style.cursor = 'not-allowed';
+    }
+
+    // Inicializa mostrando a Etapa 1
+    const step1 = document.getElementById('remove-emp-step-1');
+    const step2 = document.getElementById('remove-emp-step-2');
+    if (step1) step1.style.display = 'block';
+    if (step2) step2.style.display = 'none';
+
+    const modal = document.getElementById('modal-confirm-remove-employee');
+    if (modal) modal.classList.add('active');
+  }
+
+  function bindRemoveEmployeeEvents() {
+    const btnStep1Next = document.getElementById('btn-remove-step1-next');
+    const btnStep2Back = document.getElementById('btn-remove-step2-back');
+    const inpKeyword = document.getElementById('inp-confirm-remove-keyword');
+    const btnFinal = document.getElementById('btn-confirm-remove-final');
+    const step1 = document.getElementById('remove-emp-step-1');
+    const step2 = document.getElementById('remove-emp-step-2');
+    const modal = document.getElementById('modal-confirm-remove-employee');
+
+    // Avança para a Etapa 2 (Segunda Confirmação)
+    if (btnStep1Next) {
+      btnStep1Next.addEventListener('click', () => {
+        if (step1) step1.style.display = 'none';
+        if (step2) step2.style.display = 'block';
+        if (inpKeyword) {
+          inpKeyword.value = '';
+          inpKeyword.focus();
+        }
+      });
+    }
+
+    // Volta para a Etapa 1
+    if (btnStep2Back) {
+      btnStep2Back.addEventListener('click', () => {
+        if (step2) step2.style.display = 'none';
+        if (step1) step1.style.display = 'block';
+      });
+    }
+
+    // Valida a digitação da palavra REMOVER em tempo real
+    if (inpKeyword && btnFinal) {
+      inpKeyword.addEventListener('input', (e) => {
+        const val = e.target.value.trim().toUpperCase();
+        if (val === 'REMOVER') {
+          btnFinal.disabled = false;
+          btnFinal.style.opacity = '1';
+          btnFinal.style.cursor = 'pointer';
+        } else {
+          btnFinal.disabled = true;
+          btnFinal.style.opacity = '0.5';
+          btnFinal.style.cursor = 'not-allowed';
+        }
+      });
+
+      inpKeyword.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !btnFinal.disabled) {
+          e.preventDefault();
+          btnFinal.click();
+        }
+      });
+    }
+
+    // Executa a exclusão definitiva
+    if (btnFinal) {
+      btnFinal.addEventListener('click', () => {
+        if (!pendingRemoveEmployeeId) return;
+
+        const val = inpKeyword ? inpKeyword.value.trim().toUpperCase() : '';
+        if (val !== 'REMOVER') {
+          showToast('Digite a palavra REMOVER para autorizar a exclusão.', 'warning');
+          return;
+        }
+
+        const res = StorageManager.removeEmployee(pendingRemoveEmployeeId);
+        if (res.success) {
+          if (modal) modal.classList.remove('active');
+          const removedName = res.removedName;
+          pendingRemoveEmployeeId = null;
+
+          reloadTenantData();
+          renderEmployeesGrid();
+          renderTimecard();
+          renderResumoHoras();
+          renderFolhaPontoSingle();
+
+          showToast(`Colaborador "${removedName}" foi removido e o slot foi liberado.`, 'success');
+        } else {
+          showToast(res.error || 'Erro ao remover colaborador.', 'danger');
+        }
+      });
+    }
+  }
+
   function openEmployeeEditModal(empId) {
     const modal = document.getElementById('modal-employee-edit');
     const titleEl = document.getElementById('modal-emp-title');
+    const btnDelete = document.getElementById('btn-edit-emp-delete');
     const emp = empId ? state.employees.find(e => e.id === empId) : null;
 
     document.getElementById('edit-emp-id').value = empId || '';
@@ -1581,6 +1717,14 @@ document.addEventListener('DOMContentLoaded', () => {
       document.getElementById('edit-emp-ctps').value = emp.ctps || '';
       document.getElementById('edit-emp-matricula').value = emp.matricula || '';
       document.getElementById('edit-emp-escala').value = emp.escala || '6x1';
+
+      if (btnDelete) {
+        btnDelete.style.display = 'inline-flex';
+        btnDelete.onclick = () => {
+          modal.classList.remove('active');
+          openRemoveEmployeeDialog(emp.id);
+        };
+      }
     } else {
       if (titleEl) titleEl.textContent = empId ? `Cadastrar no Slot #${empId}` : 'Novo Colaborador';
       document.getElementById('edit-emp-nome').value = '';
@@ -1588,6 +1732,8 @@ document.addEventListener('DOMContentLoaded', () => {
       document.getElementById('edit-emp-ctps').value = '';
       document.getElementById('edit-emp-matricula').value = '';
       document.getElementById('edit-emp-escala').value = '6x1';
+
+      if (btnDelete) btnDelete.style.display = 'none';
     }
     if (modal) modal.classList.add('active');
   }
