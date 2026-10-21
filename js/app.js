@@ -17,6 +17,10 @@ document.addEventListener('DOMContentLoaded', () => {
     adminFilter: {
       search: '',
       status: 'todos'
+    },
+    auditFilter: {
+      search: '',
+      severity: 'ALL'
     }
   };
 
@@ -31,6 +35,7 @@ document.addEventListener('DOMContentLoaded', () => {
     bindGlobalEvents();
     bindNavigationEvents();
     bindRemoveEmployeeEvents();
+    bindAuditEvents();
     bindAuthAndAdminEvents();
     updateAuthUI();
   }
@@ -259,6 +264,7 @@ document.addEventListener('DOMContentLoaded', () => {
       'view-resumo': 'Resumo Geral de Horas',
       'view-folha': `Folha de Ponto / ${empName}`,
       'view-admissao': 'Ficha de Admissão de Funcionário',
+      'view-auditoria': 'Trilha de Auditoria Antifraude & Conformidade Legal',
       'view-admin': 'Painel de Gestão dos Assinantes (Admin)'
     };
 
@@ -286,6 +292,8 @@ document.addEventListener('DOMContentLoaded', () => {
   function refreshActiveView() {
     if (state.currentView === 'view-admin') {
       renderAdminPanel();
+    } else if (state.currentView === 'view-auditoria') {
+      renderAuditLogs();
     } else if (state.currentView === 'view-resumo') {
       renderResumoHoras();
     } else if (state.currentView === 'view-cartao') {
@@ -1814,6 +1822,276 @@ document.addEventListener('DOMContentLoaded', () => {
     renderTimecard();
 
     showToast(`Funcionário ${nome} admitido e cadastrado com sucesso no Slot #${slot.id}!`, 'success');
+  }
+
+  // ==========================================================================
+  // TRILHA DE AUDITORIA ANTIFRAUDE & CONFORMIDADE LEGAL
+  // ==========================================================================
+
+  function renderAuditLogs() {
+    const logs = StorageManager.getAuditLogs();
+    const activeTenant = StorageManager.getActiveTenant();
+
+    // Atualiza nome do tenant no banner de segurança
+    const tenantDisplay = document.getElementById('audit-tenant-display');
+    if (tenantDisplay) {
+      tenantDisplay.textContent = activeTenant ? `${activeTenant.razaoSocial} (${activeTenant.cnpj || 'ID: ' + activeTenant.id})` : (state.session ? state.session.displayName : 'Sistema');
+    }
+
+    // Atualiza KPIs
+    const totalEl = document.getElementById('audit-kpi-total');
+    const critEl = document.getElementById('audit-kpi-criticos');
+    const alertEl = document.getElementById('audit-kpi-alertas');
+    const infoEl = document.getElementById('audit-kpi-info');
+
+    const totalCount = logs.length;
+    const critCount = logs.filter(l => l.severity === 'CRITICO').length;
+    const alertCount = logs.filter(l => l.severity === 'ALERTA').length;
+    const infoCount = logs.filter(l => l.severity === 'INFO').length;
+
+    if (totalEl) totalEl.textContent = totalCount;
+    if (critEl) critEl.textContent = critCount;
+    if (alertEl) alertEl.textContent = alertCount;
+    if (infoEl) infoEl.textContent = infoCount;
+
+    // Aplica Filtros
+    let filtered = [...logs];
+    const sev = state.auditFilter.severity;
+    if (sev && sev !== 'ALL') {
+      filtered = filtered.filter(l => l.severity === sev);
+    }
+
+    const term = (state.auditFilter.search || '').trim().toLowerCase();
+    if (term) {
+      filtered = filtered.filter(l => {
+        const action = (l.action || '').toLowerCase();
+        const target = (l.target || '').toLowerCase();
+        const details = (l.details || '').toLowerCase();
+        const user = (l.user ? l.user.name : '').toLowerCase();
+        const date = (l.dateFormatted || '').toLowerCase();
+        return action.includes(term) || target.includes(term) || details.includes(term) || user.includes(term) || date.includes(term);
+      });
+    }
+
+    const tbody = document.getElementById('audit-logs-tbody');
+    if (!tbody) return;
+    tbody.innerHTML = '';
+
+    if (filtered.length === 0) {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td colspan="7" style="text-align: center; padding: 36px 16px; color: #64748b; font-size: 0.9rem;">
+          🛡️ Nenhum registro de auditoria encontrado para os filtros selecionados.
+        </td>
+      `;
+      tbody.appendChild(tr);
+      return;
+    }
+
+    filtered.forEach(log => {
+      const tr = document.createElement('tr');
+      tr.style.borderBottom = '1px solid #f1f5f9';
+
+      // Severidade
+      let sevBadge = '<span class="audit-badge audit-badge-info">ℹ️ INFO</span>';
+      if (log.severity === 'CRITICO') {
+        sevBadge = '<span class="audit-badge audit-badge-critico">🚨 CRÍTICO</span>';
+      } else if (log.severity === 'ALERTA') {
+        sevBadge = '<span class="audit-badge audit-badge-alerta">⚠️ ALERTA</span>';
+      }
+
+      // Usuário / Responsável
+      let userBadge = '';
+      if (log.user) {
+        if (log.user.role === 'admin') {
+          userBadge = `<span class="audit-user-tag audit-user-role-admin">👑 Admin (${escapeHtml(log.user.name)})</span>`;
+        } else {
+          userBadge = `<span class="audit-user-tag audit-user-role-company">🏢 ${escapeHtml(log.user.name)}</span>`;
+        }
+        if (log.user.isImpersonating) {
+          userBadge += `<span style="font-size: 0.68rem; color: #b91c1c; font-weight: 700; display: block; margin-top: 2px;">(Modo Suporte)</span>`;
+        }
+      } else {
+        userBadge = '<span style="color: #94a3b8; font-size: 0.75rem;">Sistema</span>';
+      }
+
+      // Snapshot Button
+      let snapAction = '<span style="color: #cbd5e1; font-size: 0.75rem;">-</span>';
+      if (log.snapshot) {
+        snapAction = `
+          <button class="btn btn-sm btn-secondary btn-view-audit-snap" data-log-id="${log.id}" style="padding: 3px 8px; font-size: 0.72rem; display: inline-flex; align-items: center; gap: 4px;">
+            🔍 <span>Comprovante</span>
+          </button>
+        `;
+      }
+
+      tr.innerHTML = `
+        <td style="padding: 10px 14px; font-size: 0.78rem; color: #475569; white-space: nowrap;">${escapeHtml(log.dateFormatted || '-')}</td>
+        <td style="padding: 10px 14px; white-space: nowrap;">${sevBadge}</td>
+        <td style="padding: 10px 14px; white-space: nowrap;"><span class="audit-tag-action">${escapeHtml(log.action || '-')}</span></td>
+        <td style="padding: 10px 14px; font-size: 0.825rem; font-weight: 700; color: #1e293b;">${escapeHtml(log.target || '-')}</td>
+        <td style="padding: 10px 14px; white-space: nowrap;">${userBadge}</td>
+        <td style="padding: 10px 14px; font-size: 0.825rem; color: #334155; line-height: 1.4; max-width: 380px;">${escapeHtml(log.details || '-')}</td>
+        <td style="padding: 10px 14px; text-align: center; white-space: nowrap;">${snapAction}</td>
+      `;
+
+      tbody.appendChild(tr);
+    });
+
+    // Event listeners para botões de comprovante / snapshot
+    tbody.querySelectorAll('.btn-view-audit-snap').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const logId = btn.getAttribute('data-log-id');
+        openAuditSnapshotModal(logId);
+      });
+    });
+  }
+
+  function openAuditSnapshotModal(logId) {
+    const logs = StorageManager.getAuditLogs();
+    const log = logs.find(l => l.id === logId);
+    if (!log || !log.snapshot) return;
+
+    const modal = document.getElementById('modal-audit-snapshot');
+    const titleEl = document.getElementById('snap-title-event');
+    const subtitleEl = document.getElementById('snap-subtitle-event');
+    const empBox = document.getElementById('snap-employee-box');
+    const empFields = document.getElementById('snap-employee-fields');
+    const timecardBox = document.getElementById('snap-timecard-box');
+    const timecardSummary = document.getElementById('snap-timecard-summary');
+    const jsonRaw = document.getElementById('snap-json-raw');
+
+    if (titleEl) titleEl.textContent = `Operação: ${log.action} (${log.target || 'Sistema'})`;
+    if (subtitleEl) subtitleEl.textContent = `Registrado em ${log.dateFormatted} por ${log.user.name} (${log.user.role.toUpperCase()})`;
+
+    // Dados do Colaborador Arquivado
+    if (log.snapshot.colaborador) {
+      const colab = log.snapshot.colaborador;
+      empBox.style.display = 'block';
+      empFields.innerHTML = `
+        <div><strong>Nome:</strong> ${escapeHtml(colab.nome || '-')}</div>
+        <div><strong>Função:</strong> ${escapeHtml(colab.funcao || '-')}</div>
+        <div><strong>CTPS:</strong> ${escapeHtml(colab.ctps || 'Não informada')}</div>
+        <div><strong>Matrícula:</strong> ${escapeHtml(colab.matricula || 'Não informada')}</div>
+        <div><strong>Escala:</strong> ${escapeHtml(colab.escala || '6x1')}</div>
+        <div><strong>Slot Original:</strong> #${colab.id}</div>
+      `;
+    } else {
+      empBox.style.display = 'none';
+    }
+
+    // Horas Trabalhadas Arquivadas
+    const tc = log.snapshot.timecard || log.snapshot.timecardAntes;
+    const diasArray = Array.isArray(tc) ? tc : (tc && Array.isArray(tc.dias) ? tc.dias : []);
+    if (diasArray.length > 0) {
+      const preenchidos = diasArray.filter(d => (d.e1 && d.s1) || (d.e2 && d.s2) || (d.evento && d.evento !== 'normal'));
+      timecardBox.style.display = 'block';
+      timecardSummary.innerHTML = `
+        <div style="margin-bottom: 6px;">Total de <strong>${preenchidos.length} dias</strong> com lançamentos ou ocorrências arquivadas antes do apagamento.</div>
+        <div style="font-size: 0.75rem; color: #64748b;">Os horários e cálculos originais estão preservados no comprovante de integridade abaixo para eventual perícia trabalhista.</div>
+      `;
+    } else {
+      timecardBox.style.display = 'none';
+    }
+
+    // JSON Raw
+    if (jsonRaw) {
+      jsonRaw.textContent = JSON.stringify(log.snapshot, null, 2);
+    }
+
+    // Botão de copiar JSON
+    const btnCopy = document.getElementById('btn-copy-snap-json');
+    if (btnCopy) {
+      btnCopy.onclick = () => {
+        navigator.clipboard.writeText(JSON.stringify(log.snapshot, null, 2))
+          .then(() => showToast('Comprovante JSON copiado com sucesso!', 'success'))
+          .catch(() => showToast('Não foi possível copiar para a área de transferência.', 'warning'));
+      };
+    }
+
+    if (modal) modal.classList.add('active');
+  }
+
+  function bindAuditEvents() {
+    const searchInp = document.getElementById('audit-search-input');
+    const sevSelect = document.getElementById('audit-severity-filter');
+    const btnRefresh = document.getElementById('btn-refresh-audit');
+    const btnPrint = document.getElementById('btn-print-audit');
+    const btnExport = document.getElementById('btn-export-audit-json');
+
+    if (searchInp) {
+      searchInp.addEventListener('input', (e) => {
+        state.auditFilter.search = e.target.value;
+        renderAuditLogs();
+      });
+    }
+
+    if (sevSelect) {
+      sevSelect.addEventListener('change', (e) => {
+        state.auditFilter.severity = e.target.value;
+        renderAuditLogs();
+      });
+    }
+
+    if (btnRefresh) {
+      btnRefresh.addEventListener('click', () => {
+        renderAuditLogs();
+        showToast('Trilha de auditoria atualizada!', 'info');
+      });
+    }
+
+    if (btnPrint) {
+      btnPrint.addEventListener('click', () => {
+        window.print();
+      });
+    }
+
+    if (btnExport) {
+      btnExport.addEventListener('click', () => {
+        exportAuditJson();
+      });
+    }
+  }
+
+  function exportAuditJson() {
+    const logs = StorageManager.getAuditLogs();
+    const activeTenant = StorageManager.getActiveTenant();
+    const tenantId = StorageManager.getActiveTenantId();
+
+    const dataObj = {
+      sistema: 'PontoGestão Pro 2026',
+      finalidade: 'Comprovação Jurídica e Auditoria Antifraude de Cartões de Ponto',
+      geradoEm: new Date().toISOString(),
+      tenant: activeTenant ? {
+        id: activeTenant.id,
+        razaoSocial: activeTenant.razaoSocial,
+        cnpj: activeTenant.cnpj
+      } : { id: tenantId },
+      totalEventos: logs.length,
+      logs: logs
+    };
+
+    const blob = new Blob([JSON.stringify(dataObj, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `auditoria_antifraude_${tenantId}_${new Date().toISOString().slice(0,10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+
+    showToast('Relatório de auditoria exportado com sucesso!', 'success');
+  }
+
+  function escapeHtml(text) {
+    if (!text) return '';
+    return String(text)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#039;');
   }
 
   // Notificações Toast

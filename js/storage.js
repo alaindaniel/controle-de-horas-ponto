@@ -237,6 +237,15 @@ const StorageManager = {
       loginTime: new Date().toISOString()
     };
     this.setSession(session);
+
+    // Registra evento de auditoria
+    this.logAuditEvent({
+      action: 'LOGIN_SISTEMA',
+      severity: 'INFO',
+      target: tenant.razaoSocial,
+      details: `Login efetuado com sucesso via ${identifier}.`
+    });
+
     return { success: true, role: 'company', session };
   },
 
@@ -265,6 +274,15 @@ const StorageManager = {
       loginTime: new Date().toISOString()
     };
     this.setSession(impSession);
+
+    // Registra evento de auditoria antifraude na empresa acessada
+    this.logAuditEvent({
+      action: 'ACESSO_SUPORTE',
+      severity: 'ALERTA',
+      target: tenant.razaoSocial,
+      details: `Sessão de suporte técnico iniciada pelo Administrador (${session.displayName || 'Admin'}). Todas as ações são monitoradas.`
+    });
+
     return { success: true, session: impSession };
   },
 
@@ -371,6 +389,14 @@ const StorageManager = {
 
     tenant.passwordHash = await this.hashPassword(newPassword);
     this.updateTenant(tenant.id, tenant);
+
+    this.logAuditEvent({
+      action: 'ALTERACAO_SENHA',
+      severity: 'ALERTA',
+      target: tenant.razaoSocial,
+      details: 'Senha de acesso da empresa atualizada com sucesso.'
+    });
+
     return { success: true };
   },
 
@@ -659,13 +685,28 @@ const StorageManager = {
    * Limpa as horas de um colaborador (macro limparHoras)
    */
   clearTimecard(employeeId) {
+    let prev = null;
+    try {
+      prev = this.getTimecard(employeeId);
+    } catch(e) {}
+
     const fresh = this.createEmptyTimecard();
     this.saveTimecard(employeeId, fresh);
+
+    this.logAuditEvent({
+      action: 'LIMPEZA_HORAS',
+      severity: 'ALERTA',
+      target: `Cartão de Ponto #${employeeId}`,
+      details: `Executada a macro limparHoras para o colaborador #${employeeId}. Horários limpos e eventos redefinidos para normal.`,
+      snapshot: { timecardAntes: prev }
+    });
+
     return fresh;
   },
 
   /**
    * Remove um colaborador do tenant ativo e limpa seu cartão de ponto
+   * Arquiva snapshot completo nos logs de auditoria contra fraudes
    */
   removeEmployee(employeeId) {
     const id = parseInt(employeeId, 10);
@@ -673,7 +714,9 @@ const StorageManager = {
     const index = employees.findIndex(e => e.id === id);
     if (index === -1) return { success: false, error: 'Colaborador não encontrado.' };
 
-    const removedName = employees[index].nome || `Slot #${id}`;
+    const employeeSnapshot = { ...employees[index] };
+    const timecardSnapshot = this.getTimecard(id);
+    const removedName = employeeSnapshot.nome || `Slot #${id}`;
 
     // Limpa os registros de ponto do colaborador
     this.clearTimecard(id);
@@ -696,7 +739,87 @@ const StorageManager = {
     }
 
     this.saveEmployees(employees);
+
+    // Registra evento na Trilha de Auditoria Antifraude com o snapshot do colaborador
+    this.logAuditEvent({
+      action: 'EXCLUSAO_COLABORADOR',
+      severity: 'CRITICO',
+      target: `#${id} - ${removedName}`,
+      details: `Colaborador excluído mediante dupla confirmação. Slot #${id} liberado. Histórico e espelho de horas arquivados para comprovação de auditoria.`,
+      snapshot: {
+        colaborador: employeeSnapshot,
+        timecard: timecardSnapshot
+      }
+    });
+
     return { success: true, removedName, employees };
+  },
+
+  // =========================================================================
+  // TRILHA DE AUDITORIA & REGISTROS CONTRA FRAUDE (AUDIT TRAIL)
+  // =========================================================================
+
+  /**
+   * Retorna os logs de auditoria do tenant ativo
+   */
+  getAuditLogs() {
+    const tenantId = this.getActiveTenantId();
+    try {
+      const raw = localStorage.getItem(this.getTenantKey(tenantId, 'audit_logs'));
+      if (raw) return JSON.parse(raw);
+    } catch (e) {
+      console.error('Erro ao ler logs de auditoria:', e);
+    }
+    return [];
+  },
+
+  /**
+   * Salva os logs de auditoria do tenant ativo
+   */
+  saveAuditLogs(logs) {
+    const tenantId = this.getActiveTenantId();
+    localStorage.setItem(this.getTenantKey(tenantId, 'audit_logs'), JSON.stringify(logs));
+  },
+
+  /**
+   * Registra um novo evento na trilha de auditoria
+   */
+  logAuditEvent(entry) {
+    const logs = this.getAuditLogs();
+    const session = this.getSession();
+
+    const now = new Date();
+    const dateFormatted = now.toLocaleDateString('pt-BR') + ' ' + now.toLocaleTimeString('pt-BR');
+
+    const logEntry = {
+      id: 'audit_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7),
+      timestamp: now.toISOString(),
+      dateFormatted: dateFormatted,
+      action: entry.action || 'OPERACAO',
+      severity: entry.severity || 'INFO', // 'CRITICO' | 'ALERTA' | 'INFO'
+      target: entry.target || 'Sistema',
+      details: entry.details || '',
+      user: {
+        role: session ? session.role : 'desconhecido',
+        name: session ? (session.displayName || session.userId) : 'Sistema',
+        tenantId: this.getActiveTenantId(),
+        isImpersonating: !!(session && session.impersonating)
+      },
+      clientInfo: typeof navigator !== 'undefined' ? {
+        platform: navigator.platform || 'Web',
+        userAgent: navigator.userAgent ? navigator.userAgent.slice(0, 100) : ''
+      } : {},
+      snapshot: entry.snapshot || null
+    };
+
+    // Insere no início para cronologia decrescente
+    logs.unshift(logEntry);
+
+    // Mantém até 500 registros por empresa para auditoria de longo prazo
+    if (logs.length > 500) logs.pop();
+
+    this.saveAuditLogs(logs);
+    return logEntry;
   },
 
   createEmptyTimecard() {
