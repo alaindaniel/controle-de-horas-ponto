@@ -7,692 +7,855 @@
   <meta name="description" content="Sistema completo de gestão de ponto, banco de horas, folha de ponto e admissão de funcionários para múltiplos assinantes.">
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/auth-admin.css">
+  <link rel="stylesheet" href="css/theme-layout.css">
   <!-- html2pdf para exportação PDF autônoma e offline -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 </head>
-<body>
+<body class="not-authenticated">
 
-  <!-- FAIXA DE PERSONIFICAÇÃO (QUANDO ADMIN ACESSA A EMPRESA) -->
-  <div id="impersonation-banner" class="impersonation-banner" style="display: none;">
-    <div>
-      <span>👁️ <strong>Modo Administrador:</strong> Você está acessando a empresa: </span>
-      <span id="impersonation-company-name" style="text-decoration: underline;"></span>
+  <div class="app-layout" id="app-layout">
+
+    <!-- ====================================================================
+         1. SIDEBAR LATERAL FIXA (INSPIRADA NO FECHAMENTO DE CAIXA 2026)
+         ==================================================================== -->
+    <aside class="app-sidebar" id="app-sidebar">
+      <div>
+        <!-- Brand Header da Sidebar -->
+        <div class="sidebar-brand">
+          <div class="brand-logo-box">
+            <span class="brand-logo-icon">⏱️</span>
+          </div>
+          <div class="brand-info">
+            <h1 class="brand-title">PontoGestão Pro</h1>
+            <p class="brand-subtitle" id="sidebar-company-name">VIA TAQUALITO COMÉRCIO</p>
+            <span class="brand-badge-pill" id="sidebar-cycle-badge">Ciclo 2026</span>
+          </div>
+        </div>
+
+        <!-- Menu de Navegação Vertical -->
+        <nav class="sidebar-nav">
+          <div class="sidebar-section-title">Navegação Principal</div>
+
+          <button class="sidebar-nav-item active nav-tab" data-target="view-home" id="tab-nav-home">
+            <span class="nav-icon">🏠</span>
+            <span class="nav-text">Início / Colaboradores</span>
+          </button>
+
+          <button class="sidebar-nav-item nav-tab" data-target="view-cartao" id="tab-nav-cartao">
+            <span class="nav-icon">📅</span>
+            <span class="nav-text">Cartão de Ponto</span>
+          </button>
+
+          <button class="sidebar-nav-item nav-tab" data-target="view-resumo" id="tab-nav-resumo">
+            <span class="nav-icon">📊</span>
+            <span class="nav-text">Resumo de Horas</span>
+          </button>
+
+          <button class="sidebar-nav-item nav-tab" data-target="view-folha" id="tab-nav-folha">
+            <span class="nav-icon">📄</span>
+            <span class="nav-text">Folha de Ponto / Espelho</span>
+          </button>
+
+          <button class="sidebar-nav-item nav-tab" data-target="view-admissao" id="tab-nav-admissao">
+            <span class="nav-icon">📝</span>
+            <span class="nav-text">Ficha de Admissão</span>
+          </button>
+
+          <!-- Item Exclusivo do Super Admin -->
+          <button class="sidebar-nav-item admin-nav-item nav-tab" data-target="view-admin" id="tab-nav-admin" style="display: none;">
+            <span class="nav-icon">👑</span>
+            <span class="nav-text">Painel dos Assinantes</span>
+          </button>
+        </nav>
+      </div>
+
+      <!-- Rodapé da Sidebar -->
+      <div class="sidebar-footer">
+        <div class="footer-user-info">
+          <span class="footer-user-role" id="sidebar-role-badge">Empresa</span>
+          <span class="footer-user-name" id="sidebar-user-name">Minha Empresa</span>
+        </div>
+        <div class="footer-meta">
+          <span>SaaS v2026 Pro</span>
+          <span class="status-indicator-dot" title="Sistema Operacional"></span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ====================================================================
+         2. ÁREA PRINCIPAL DIREITA (HEADER SUPERIOR & CORPO)
+         ==================================================================== -->
+    <div class="app-main-wrapper">
+
+      <!-- FAIXA DE SUPORTE / PERSONIFICAÇÃO DO ADMIN -->
+      <div id="impersonation-banner" class="impersonation-banner" style="display: none;">
+        <div>
+          <span>👁️ <strong>MODO DE SUPORTE ATIVO:</strong> Você está visualizando os dados da empresa: <strong id="impersonation-tenant-name">-</strong></span>
+        </div>
+        <button class="btn btn-secondary btn-sm" id="btn-exit-impersonation">⬅️ Sair da Empresa e Voltar ao Painel Admin</button>
+      </div>
+
+      <!-- HEADER SUPERIOR FIXO -->
+      <header class="app-top-header" id="main-header">
+        <div class="top-header-left">
+          <!-- BOTÕES DE NAVEGAÇÃO RÁPIDA -->
+          <button class="btn-header-nav btn-nav-back" id="btn-header-back" title="Voltar à tela anterior">
+            <span>⬅️</span> <span>Voltar</span>
+          </button>
+          <button class="btn-header-nav btn-nav-home" id="btn-header-home" title="Voltar à tela principal de colaboradores">
+            <span>🏠</span> <span>Início</span>
+          </button>
+
+          <!-- BREADCRUMB / TÍTULO DA TELA ATUAL -->
+          <div class="header-breadcrumb-box">
+            <span class="crumb-root">PontoGestão</span>
+            <span class="crumb-separator">/</span>
+            <span class="crumb-current" id="header-breadcrumb-title">Início / Colaboradores</span>
+          </div>
+        </div>
+
+        <div class="top-header-right">
+          <!-- Pílula da Empresa -->
+          <div class="header-pill company-pill" id="header-company-info">
+            <span class="pill-icon">🏢</span>
+            <div class="pill-text">
+              <span class="pill-title" id="hdr-empresa-name">Empresa</span>
+              <span class="pill-subtitle" id="hdr-cycle-info">Ciclo</span>
+            </div>
+          </div>
+
+          <!-- Pílula do Usuário / Role -->
+          <div class="header-pill user-pill">
+            <span class="user-role-tag" id="user-role-badge">Empresa</span>
+            <span class="user-name-tag" id="user-display-name">Usuário</span>
+          </div>
+
+          <!-- Ações do Topo -->
+          <button class="btn-top-action" id="btn-open-change-admin-password" style="display: none;" title="Alterar Senha do Administrador">
+            🔑 <span class="hide-mobile">Senha Admin</span>
+          </button>
+          <button class="btn-top-action" id="btn-open-change-company-password" style="display: none;" title="Alterar Senha da Empresa">
+            🔑 <span class="hide-mobile">Senha</span>
+          </button>
+          <button class="btn-top-action btn-danger-soft" id="btn-logout" title="Sair do Sistema">
+            🚪 <span class="hide-mobile">Sair</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- CORPO DAS TELAS -->
+      <main class="app-content-body" id="app-main-content">
+
+        <!-- ====================================================================
+             VIEW 0: TELA DE LOGIN (AUTENTICAÇÃO POR CNPJ, RAZÃO OU EMAIL)
+             ==================================================================== -->
+        <section class="view-section active" id="view-login">
+          <div class="login-container">
+            <div class="login-card">
+              <div class="login-header">
+                <div class="login-brand-icon">⏱️</div>
+                <h2 class="login-title">PontoGestão Pro</h2>
+                <p class="login-subtitle">Acesso Seguro ao Sistema de Ponto & Gestão</p>
+              </div>
+
+              <div class="login-alert" id="login-error-msg"></div>
+
+              <form id="form-login">
+                <div class="form-group">
+                  <label class="form-label" for="login-identifier">CNPJ, Razão Social ou E-mail</label>
+                  <input type="text" id="login-identifier" class="form-control" placeholder="CNPJ, Razão Social ou E-mail" required autofocus>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="login-password">Senha de Acesso</label>
+                  <input type="password" id="login-password" class="form-control" placeholder="Digite sua senha" required>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-lg" id="btn-submit-login" style="width: 100%; margin-top: 10px;">
+                  Entrar no Sistema
+                </button>
+              </form>
+
+              <div class="login-demo-box">
+                <strong>🔑 Credenciais de Demonstração / Acesso:</strong>
+                <ul>
+                  <li><strong>Assinante Demo:</strong> <code>64.864.904/0001-48</code> | Senha: <code>123456</code></li>
+                  <li><strong>Administrador:</strong> <code>admin</code> | Senha: <code>admin123</code></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ====================================================================
+             VIEW 0.1: PAINEL ADMINISTRATIVO (SUPER ADMIN)
+             ==================================================================== -->
+        <section class="view-section" id="view-admin">
+          <!-- Toolbar de Navegação da Página -->
+          <div class="view-page-header">
+            <div class="view-page-title-box">
+              <div class="view-nav-buttons">
+                <button class="btn btn-secondary btn-sm btn-nav-back">⬅️ Voltar</button>
+                <button class="btn btn-secondary btn-sm btn-nav-home">🏠 Início</button>
+              </div>
+              <div>
+                <h2 class="view-page-title">👑 Painel de Controle dos Assinantes</h2>
+                <p class="view-page-subtitle">Gerencie empresas clientes, controle mensalidades, planos e permissões de acesso</p>
+              </div>
+            </div>
+            <div class="view-page-actions">
+              <button class="btn btn-success btn-sm" id="btn-admin-new-tenant">➕ Novo Assinante</button>
+              <button class="btn btn-secondary btn-sm" id="btn-admin-change-pass">🔑 Alterar Senha de Admin</button>
+              <button class="btn btn-secondary btn-sm" id="btn-admin-export-global">💾 Backup Geral SaaS</button>
+              <button class="btn btn-secondary btn-sm" id="btn-admin-import-global">📂 Restaurar Base</button>
+              <input type="file" id="file-import-global" accept=".json" style="display: none;">
+            </div>
+          </div>
+
+          <!-- KPIs do SaaS -->
+          <div class="admin-kpi-grid">
+            <div class="kpi-card">
+              <div class="kpi-icon primary">🏢</div>
+              <div class="kpi-data">
+                <div class="kpi-label">Total Assinantes</div>
+                <div class="kpi-value" id="kpi-total-tenants">0</div>
+              </div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-icon success">✅</div>
+              <div class="kpi-data">
+                <div class="kpi-label">Assinantes Ativos</div>
+                <div class="kpi-value" id="kpi-active-tenants" style="color: var(--color-success);">0</div>
+              </div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-icon danger">⛔</div>
+              <div class="kpi-data">
+                <div class="kpi-label">Bloqueados / Suspensos</div>
+                <div class="kpi-value" id="kpi-blocked-tenants" style="color: var(--color-danger);">0</div>
+              </div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-icon warning">💰</div>
+              <div class="kpi-data">
+                <div class="kpi-label">Receita Estimada (MRR)</div>
+                <div class="kpi-value" id="kpi-mrr-estimate" style="color: var(--color-accent); font-size: 1.25rem;">R$ 0,00</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tabela de Gestão de Assinantes -->
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">Empresas Cadastradas</h3>
+            </div>
+            <div class="admin-search-bar">
+              <input type="text" id="admin-search-input" class="form-control admin-search-input" placeholder="🔍 Buscar por Razão Social, CNPJ ou E-mail...">
+              <select id="admin-filter-status" class="form-control" style="width: auto; min-width: 160px;">
+                <option value="todos">Todos os Status</option>
+                <option value="ativo">Somente Ativos</option>
+                <option value="bloqueado">Somente Bloqueados</option>
+              </select>
+            </div>
+
+            <div class="admin-table-wrapper">
+              <table class="admin-table">
+                <thead>
+                  <tr>
+                    <th>Razão Social</th>
+                    <th>CNPJ</th>
+                    <th>E-mail</th>
+                    <th>Plano</th>
+                    <th>Mensalidade</th>
+                    <th>Vencimento</th>
+                    <th>Status</th>
+                    <th style="text-align: center;">Ações</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-tenants-tbody">
+                  <!-- Renderizado dinamicamente via JS -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ====================================================================
+             VIEW 1: INÍCIO (HOME) & FUNCIONÁRIOS
+             ==================================================================== -->
+        <section class="view-section" id="view-home">
+          <!-- Toolbar da Página -->
+          <div class="view-page-header">
+            <div class="view-page-title-box">
+              <div>
+                <h2 class="view-page-title">🏠 Quadro de Colaboradores & Gestão de Ponto</h2>
+                <p class="view-page-subtitle">Gerencie os 22 colaboradores da empresa, acesse cartões de ponto e emita relatórios</p>
+              </div>
+            </div>
+            <div class="view-page-actions">
+              <button class="btn btn-primary btn-sm" id="btn-open-new-emp-modal">➕ Cadastrar Colaborador</button>
+              <button class="btn btn-secondary btn-sm" id="btn-quick-folha-ponto">📄 Folha de Ponto</button>
+              <button class="btn btn-secondary btn-sm" id="btn-quick-resumo">📊 Resumo de Horas</button>
+              <button class="btn btn-secondary btn-sm" id="btn-quick-admissao">📝 Ficha Admissão</button>
+            </div>
+          </div>
+
+          <div class="home-grid">
+            <!-- Card Lateral: Dados da Empresa & Ciclo -->
+            <div class="card company-settings-card">
+              <div class="card-header">
+                <h2 class="card-title">🏢 Dados da Empresa</h2>
+              </div>
+              <form id="form-company-quick-edit">
+                <div class="form-group">
+                  <label class="form-label" for="inp-home-empresa">Razão Social</label>
+                  <input type="text" id="inp-home-empresa" class="form-control" required>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="inp-home-cnpj">CNPJ</label>
+                  <input type="text" id="inp-home-cnpj" class="form-control" required>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="inp-home-endereco">Endereço</label>
+                  <input type="text" id="inp-home-endereco" class="form-control" required>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="inp-home-iniciociclo">Início do Ciclo (31 dias)</label>
+                  <input type="date" id="inp-home-iniciociclo" class="form-control" required>
+                </div>
+                <button type="submit" class="btn btn-primary" style="width: 100%;">Salvar Configurações</button>
+              </form>
+
+              <div class="quick-actions-box">
+                <h3 class="form-label" style="margin-top: 14px;">Backup Local da Empresa</h3>
+                <div style="display:flex; gap: 8px;">
+                  <button class="btn btn-secondary btn-sm" id="btn-export-backup" style="flex:1;">💾 Baixar Backup</button>
+                  <button class="btn btn-secondary btn-sm" id="btn-import-backup" style="flex:1;">📂 Restaurar</button>
+                  <input type="file" id="file-import-backup" accept=".json" style="display:none">
+                </div>
+              </div>
+            </div>
+
+            <!-- Lista / Grade de Funcionários (Equivalente aos 22 slots f1..f22) -->
+            <div class="card">
+              <div class="card-header">
+                <h2 class="card-title">👥 Colaboradores Cadastrados (<span id="count-employees">19</span>/22)</h2>
+                <span class="badge" style="background:#e0e7ff; color:#3730a3; font-weight:700;">22 Vagas Disponíveis</span>
+              </div>
+
+              <div class="employees-grid-container" id="employees-grid">
+                <!-- Renderizado dinamicamente via JS -->
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ====================================================================
+             VIEW 2: CARTÃO DE PONTO INDIVIDUAL (f1..f22)
+             ==================================================================== -->
+        <section class="view-section" id="view-cartao">
+          <!-- Toolbar de Navegação da Página -->
+          <div class="view-page-header">
+            <div class="view-page-title-box">
+              <div class="view-nav-buttons">
+                <button class="btn btn-secondary btn-sm btn-nav-back">⬅️ Voltar</button>
+                <button class="btn btn-secondary btn-sm btn-nav-home">🏠 Início</button>
+              </div>
+              <div>
+                <h2 class="view-page-title">📅 Cartão de Ponto Individual</h2>
+                <p class="view-page-subtitle">Apontamento diário dos horários (Entrada, Intervalos e Saída) e cálculo automático</p>
+              </div>
+            </div>
+            <div class="view-page-actions">
+              <button class="btn btn-danger btn-sm" id="btn-tc-clear-hours" title="Executar macro limparHoras">🗑️ Limpar Horas</button>
+              <button class="btn btn-secondary btn-sm" id="btn-tc-print">🖨️ Imprimir</button>
+              <button class="btn btn-primary btn-sm" id="btn-tc-pdf">📥 Exportar PDF</button>
+            </div>
+          </div>
+
+          <div class="timecard-header-bar no-print">
+            <div class="employee-select-group">
+              <label class="form-label" for="select-active-employee" style="margin:0; font-weight:700;">Colaborador:</label>
+              <select id="select-active-employee" class="form-control" style="width: auto; min-width: 280px;">
+                <!-- Preenchido via JS com f1..f22 -->
+              </select>
+            </div>
+
+            <div class="timecard-summary-pills" id="timecard-stats-bar">
+              <div class="stat-pill">
+                <span class="label">Escala / Carga</span>
+                <span class="value" id="stat-carga-horaria">07:20</span>
+              </div>
+              <div class="stat-pill">
+                <span class="label">Total Trabalhado</span>
+                <span class="value" id="stat-total-trabalhado">00:00</span>
+              </div>
+              <div class="stat-pill">
+                <span class="label">Hs. 50%</span>
+                <span class="value" id="stat-hs50" style="color:var(--color-success);">00:00</span>
+              </div>
+              <div class="stat-pill">
+                <span class="label">Hs. 100%</span>
+                <span class="value" id="stat-hs100" style="color:var(--color-warning);">00:00</span>
+              </div>
+              <div class="stat-pill">
+                <span class="label">Ad. Noturno</span>
+                <span class="value" id="stat-adnot" style="color:#7c3aed;">00:00</span>
+              </div>
+              <div class="stat-pill">
+                <span class="label">Faltas / Atrasos</span>
+                <span class="value" id="stat-faltas" style="color:var(--color-danger);">00:00</span>
+              </div>
+            </div>
+
+            <div class="timecard-nav-controls">
+              <button class="btn btn-secondary btn-sm" id="btn-tc-prev">◀ Anterior</button>
+              <button class="btn btn-secondary btn-sm" id="btn-tc-next">Próximo ▶</button>
+            </div>
+          </div>
+
+          <!-- Tabela dos 31 dias com inputs e cálculos em tempo real -->
+          <div class="timecard-table-wrapper" id="timecard-printable-area">
+            <table class="timecard-table" id="table-timecard">
+              <thead>
+                <tr>
+                  <th style="width: 100px;">Data</th>
+                  <th style="width: 110px;">Evento</th>
+                  <th>Entrada</th>
+                  <th>Int. Saída</th>
+                  <th>Int. Retorno</th>
+                  <th>Saída</th>
+                  <th>Total</th>
+                  <th>Difer.</th>
+                  <th>Ad. Not</th>
+                  <th>Feriado</th>
+                  <th>Hs. 50%</th>
+                  <th>Hs. 100%</th>
+                  <th>Dom</th>
+                  <th>Faltas</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-timecard-days">
+                <!-- 31 linhas preenchidas via JS -->
+              </tbody>
+              <tfoot>
+                <tr class="timecard-footer-row">
+                  <td colspan="6" style="text-align: right; font-weight: 700;">TOTAIS DO PERÍODO:</td>
+                  <td id="tot-col-total" class="num-col">00:00</td>
+                  <td></td>
+                  <td id="tot-col-adnot" class="num-col highlight-night">00:00</td>
+                  <td id="tot-col-feriado" class="num-col">00:00</td>
+                  <td id="tot-col-hs50" class="num-col highlight-pos">00:00</td>
+                  <td id="tot-col-hs100" class="num-col highlight-pos" style="color:var(--color-warning);">00:00</td>
+                  <td id="tot-col-dom" class="num-col">00:00</td>
+                  <td id="tot-col-faltas" class="num-col highlight-neg">00:00</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </section>
+
+        <!-- ====================================================================
+             VIEW 3: RESUMO DE HORAS (resumoHoras)
+             ==================================================================== -->
+        <section class="view-section" id="view-resumo">
+          <!-- Toolbar de Navegação da Página -->
+          <div class="view-page-header">
+            <div class="view-page-title-box">
+              <div class="view-nav-buttons">
+                <button class="btn btn-secondary btn-sm btn-nav-back">⬅️ Voltar</button>
+                <button class="btn btn-secondary btn-sm btn-nav-home">🏠 Início</button>
+              </div>
+              <div>
+                <h2 class="view-page-title">📊 Resumo Geral de Horas</h2>
+                <p class="view-page-subtitle">Quadro consolidado de horas extras, adicional noturno, feriados, domingos e faltas dos 22 colaboradores</p>
+              </div>
+            </div>
+            <div class="view-page-actions">
+              <button class="btn btn-secondary btn-sm" id="btn-resumo-print">🖨️ Imprimir</button>
+              <button class="btn btn-primary btn-sm" id="btn-resumo-pdf">📥 Exportar PDF</button>
+            </div>
+          </div>
+
+          <!-- Cards de Totais Gerais Consolidados (KPIs) -->
+          <div class="resumo-kpis-grid">
+            <div class="resumo-kpi-card">
+              <div class="resumo-kpi-label" style="color:#7c3aed;">Ad. Noturno</div>
+              <div class="resumo-kpi-val" id="kpi-resumo-adnot" style="color:#7c3aed;">00:00</div>
+            </div>
+            <div class="resumo-kpi-card">
+              <div class="resumo-kpi-label" style="color:var(--color-success);">Hs. Extras 50%</div>
+              <div class="resumo-kpi-val" id="kpi-resumo-hs50" style="color:var(--color-success);">00:00</div>
+            </div>
+            <div class="resumo-kpi-card">
+              <div class="resumo-kpi-label" style="color:var(--color-warning);">Hs. Extras 100%</div>
+              <div class="resumo-kpi-val" id="kpi-resumo-hs100" style="color:var(--color-warning);">00:00</div>
+            </div>
+            <div class="resumo-kpi-card">
+              <div class="resumo-kpi-label">Feriados</div>
+              <div class="resumo-kpi-val" id="kpi-resumo-feriado">00:00</div>
+            </div>
+            <div class="resumo-kpi-card">
+              <div class="resumo-kpi-label">Domingos</div>
+              <div class="resumo-kpi-val" id="kpi-resumo-dom">00:00</div>
+            </div>
+            <div class="resumo-kpi-card">
+              <div class="resumo-kpi-label" style="color:var(--color-danger);">Faltas / Atrasos</div>
+              <div class="resumo-kpi-val" id="kpi-resumo-faltas" style="color:var(--color-danger);">00:00</div>
+            </div>
+          </div>
+
+          <!-- Cabeçalho do documento impresso/relatório -->
+          <div class="resumo-header-info">
+            <div class="info-item">
+              <span class="label">Empresa:</span>
+              <strong class="value" id="resumo-empresa-lbl">VIA TAQUALITO COMÉRCIO DE ALIMENTOS LTDA</strong>
+            </div>
+            <div class="info-item">
+              <span class="label">CNPJ:</span>
+              <strong class="value" id="resumo-cnpj-lbl">64.864.904/0001-48</strong>
+            </div>
+            <div class="info-item">
+              <span class="label">Período:</span>
+              <strong class="value" id="resumo-periodo-lbl">De: 21/06/2026 a 21/07/2026</strong>
+            </div>
+          </div>
+
+          <div class="resumo-table-container" id="resumo-printable-area">
+            <table class="resumo-table" id="table-resumo-horas">
+              <thead>
+                <tr>
+                  <th style="width: 50px;">ID</th>
+                  <th>Funcionário</th>
+                  <th class="num-col">Ad. Not</th>
+                  <th class="num-col">Feriado</th>
+                  <th class="num-col">Hs. 50%</th>
+                  <th class="num-col">Hs. 100%</th>
+                  <th class="num-col">Dom</th>
+                  <th class="num-col">Faltas</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-resumo-horas">
+                <!-- 22 linhas preenchidas via JS -->
+              </tbody>
+              <tfoot>
+                <tr id="tfoot-resumo-horas">
+                  <td colspan="2">TOTAIS GERAIS:</td>
+                  <td class="num-col" id="sum-adnot">00:00</td>
+                  <td class="num-col" id="sum-feriado">00:00</td>
+                  <td class="num-col" id="sum-hs50">00:00</td>
+                  <td class="num-col" id="sum-hs100">00:00</td>
+                  <td class="num-col" id="sum-dom">00:00</td>
+                  <td class="num-col" id="sum-faltas">00:00</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </section>
+
+        <!-- ====================================================================
+             VIEW 4: FOLHA DE PONTO (folhaPonto) & PRÉVIA OFICIAL
+             ==================================================================== -->
+        <section class="view-section" id="view-folha">
+          <!-- Toolbar de Navegação da Página -->
+          <div class="view-page-header">
+            <div class="view-page-title-box">
+              <div class="view-nav-buttons">
+                <button class="btn btn-secondary btn-sm btn-nav-back">⬅️ Voltar</button>
+                <button class="btn btn-secondary btn-sm btn-nav-home">🏠 Início</button>
+              </div>
+              <div>
+                <h2 class="view-page-title">📄 Emissão & Espelho da Folha de Ponto</h2>
+                <p class="view-page-subtitle">Visualização e impressão do espelho de ponto oficial para conferência e assinatura do colaborador</p>
+              </div>
+            </div>
+            <div class="view-page-actions">
+              <button class="btn btn-primary btn-sm" id="btn-folha-print-single">🖨️ Imprimir Esta Folha</button>
+              <button class="btn btn-secondary btn-sm" id="btn-open-folha-batch-dialog">📑 Imprimir em Lote (1-22)</button>
+              <button class="btn btn-secondary btn-sm" id="btn-folha-pdf">📥 Exportar PDF</button>
+            </div>
+          </div>
+
+          <!-- Barra de Seleção e Controle do Colaborador na Folha -->
+          <div class="folha-control-bar no-print">
+            <div class="folha-emp-selector-group">
+              <label for="select-folha-employee">Visualizar Colaborador:</label>
+              <select id="select-folha-employee" class="form-control">
+                <!-- Preenchido dinamicamente com os 22 slots -->
+              </select>
+              <button class="btn btn-secondary btn-sm" id="btn-folha-prev">◀ Anterior</button>
+              <button class="btn btn-secondary btn-sm" id="btn-folha-next">Próximo ▶</button>
+            </div>
+
+            <div style="font-size: 0.825rem; color: var(--text-muted);">
+              Dica: O espelho abaixo atualiza em tempo real conforme você seleciona o colaborador.
+            </div>
+          </div>
+
+          <!-- Pré-visualização da Folha de Ponto Individual -->
+          <div class="folha-preview-wrapper" id="folha-preview-single">
+            <!-- Renderizada dinamicamente com dados do funcionário selecionado -->
+          </div>
+        </section>
+
+        <!-- ====================================================================
+             VIEW 5: FICHA DE ADMISSÃO (admissao)
+             ==================================================================== -->
+        <section class="view-section" id="view-admissao">
+          <!-- Toolbar de Navegação da Página -->
+          <div class="view-page-header">
+            <div class="view-page-title-box">
+              <div class="view-nav-buttons">
+                <button class="btn btn-secondary btn-sm btn-nav-back">⬅️ Voltar</button>
+                <button class="btn btn-secondary btn-sm btn-nav-home">🏠 Início</button>
+              </div>
+              <div>
+                <h2 class="view-page-title">📝 Ficha de Admissão de Funcionário</h2>
+                <p class="view-page-subtitle">Cadastro cadastral completo e emissão de documento para o colaborador</p>
+              </div>
+            </div>
+            <div class="view-page-actions">
+              <button class="btn btn-danger btn-sm" id="btn-adm-clear">🗑️ Limpar Formulário</button>
+              <button class="btn btn-secondary btn-sm" id="btn-adm-print">🖨️ Imprimir</button>
+              <button class="btn btn-primary btn-sm" id="btn-adm-pdf">📥 Salvar PDF</button>
+            </div>
+          </div>
+
+          <div class="admission-form-wrapper" id="admission-printable-area">
+            <div class="card-header" style="border-bottom: 2px solid var(--color-primary); margin-bottom: 20px;">
+              <div>
+                <h2 style="font-size: 1.25rem; font-weight: 800; color: var(--color-primary);">FICHA PARA ADMISSÃO DE FUNCIONÁRIO</h2>
+                <p style="font-size: 0.85rem; color: var(--text-muted);" id="adm-empresa-subhead">VIA TAQUALITO COMÉRCIO DE ALIMENTOS LTDA | CNPJ: 64.864.904/0001-48</p>
+              </div>
+            </div>
+
+            <form id="form-admission">
+              <!-- 1. Dados do Cargo e Jornada -->
+              <div class="admission-section">
+                <h3 class="section-title">💼 1. Cargo & Horário de Trabalho</h3>
+                <div class="form-row cols-3">
+                  <div class="form-group" style="grid-column: span 2;">
+                    <label class="form-label" for="adm-nome">Nome Completo do Funcionário *</label>
+                    <input type="text" id="adm-nome" class="form-control" required placeholder="Nome completo">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="adm-funcao">Função *</label>
+                    <select id="adm-funcao" class="form-control" required>
+                      <!-- Funções preenchidas dinamicamente -->
+                    </select>
+                  </div>
+                </div>
+
+                <div class="form-row cols-4">
+                  <div class="form-group">
+                    <label class="form-label" for="adm-data-admissao">Data de Admissão</label>
+                    <input type="date" id="adm-data-admissao" class="form-control">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="adm-jornada">Carga Semanal</label>
+                    <input type="text" id="adm-jornada" class="form-control" placeholder="44 horas">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="adm-escala">Escala</label>
+                    <select id="adm-escala" class="form-control">
+                      <option value="6x1">6x1 (07:20 diárias)</option>
+                      <option value="12x36">12x36 (12:00 diárias)</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="adm-salario">Salário Base (R$)</label>
+                    <input type="text" id="adm-salario" class="form-control" placeholder="R$ 0,00">
+                  </div>
+                </div>
+
+                <div class="form-row cols-3">
+                  <div class="form-group">
+                    <label class="form-label" for="adm-hora-entrada">Horário de Entrada</label>
+                    <input type="text" id="adm-hora-entrada" class="form-control" placeholder="00:00" maxlength="5">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="adm-intervalo">Intervalo de Refeição</label>
+                    <input type="text" id="adm-intervalo" class="form-control" placeholder="01:00" maxlength="5">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="adm-hora-saida">Horário de Saída</label>
+                    <input type="text" id="adm-hora-saida" class="form-control" placeholder="00:00" maxlength="5">
+                  </div>
+                </div>
+              </div>
+
+              <!-- 2. Vale Transporte -->
+              <div class="admission-section">
+                <h3 class="section-title">🚌 2. Opção de Vale Transporte (VT)</h3>
+                <div class="form-row cols-4">
+                  <div class="form-group">
+                    <label class="form-label" for="adm-vt-ida-qtd">Qtd. Diária (Ida)</label>
+                    <input type="number" id="adm-vt-ida-qtd" class="form-control" value="1" min="0">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="adm-vt-ida-val">Valor Unitário Ida</label>
+                    <input type="text" id="adm-vt-ida-val" class="form-control" value="R$ 4,30">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="adm-vt-volta-qtd">Qtd. Diária (Volta)</label>
+                    <input type="number" id="adm-vt-volta-qtd" class="form-control" value="1" min="0">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="adm-vt-volta-val">Valor Unitário Volta</label>
+                    <input type="text" id="adm-vt-volta-val" class="form-control" value="R$ 4,30">
+                  </div>
+                </div>
+              </div>
+
+              <!-- 3. Filiação & Dependentes -->
+              <div class="admission-section">
+                <h3 class="section-title">👨‍👩‍👧 3. Filiação & Família</h3>
+                <div class="form-row cols-2">
+                  <div class="form-group">
+                    <label class="form-label" for="adm-nome-pai">Nome do Pai</label>
+                    <input type="text" id="adm-nome-pai" class="form-control">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="adm-nome-mae">Nome da Mãe</label>
+                    <input type="text" id="adm-nome-mae" class="form-control">
+                  </div>
+                </div>
+                <div class="form-row cols-2">
+                  <div class="form-group">
+                    <label class="form-label" for="adm-nome-conjuge">Nome do Cônjuge</label>
+                    <input type="text" id="adm-nome-conjuge" class="form-control">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="adm-filhos-qtd">Qtd. Filhos / Dependentes</label>
+                    <input type="number" id="adm-filhos-qtd" class="form-control" placeholder="0" min="0">
+                  </div>
+                </div>
+              </div>
+
+              <!-- 4. Documentação Pessoal -->
+              <div class="admission-section">
+                <h3 class="section-title">📄 4. Documentação Pessoal</h3>
+                <div class="form-row cols-3">
+                  <div class="form-group">
+                    <label class="form-label" for="adm-ctps-num">Nº Carteira de Trabalho</label>
+                    <input type="text" id="adm-ctps-num" class="form-control">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="adm-ctps-serie">Série CTPS</label>
+                    <input type="text" id="adm-ctps-serie" class="form-control">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="adm-ctps-uf">UF CTPS</label>
+                    <input type="text" id="adm-ctps-uf" class="form-control" placeholder="RJ" maxlength="2">
+                  </div>
+                </div>
+
+                <div class="form-row cols-3">
+                  <div class="form-group">
+                    <label class="form-label" for="adm-rg-num">Nº do RG (Identidade)</label>
+                    <input type="text" id="adm-rg-num" class="form-control">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="adm-rg-emissor">Órgão Emissor</label>
+                    <input type="text" id="adm-rg-emissor" class="form-control" placeholder="DETRAN / IFP">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="adm-rg-uf">UF RG</label>
+                    <input type="text" id="adm-rg-uf" class="form-control" placeholder="RJ" maxlength="2">
+                  </div>
+                </div>
+
+                <div class="form-row cols-2">
+                  <div class="form-group">
+                    <label class="form-label" for="adm-cpf">CPF *</label>
+                    <input type="text" id="adm-cpf" class="form-control" placeholder="000.000.000-00">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="adm-pis">PIS / PASEP</label>
+                    <input type="text" id="adm-pis" class="form-control" placeholder="000.00000.00-0">
+                  </div>
+                </div>
+
+                <div class="form-row cols-3">
+                  <div class="form-group">
+                    <label class="form-label" for="adm-reservista">Certificado Reservista</label>
+                    <input type="text" id="adm-reservista" class="form-control">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="adm-reservista-cat">Categoria Reservista</label>
+                    <input type="text" id="adm-reservista-cat" class="form-control">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="adm-titulo">Título de Eleitor</label>
+                    <input type="text" id="adm-titulo" class="form-control">
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="adm-instrucao">Grau de Instrução</label>
+                  <select id="adm-instrucao" class="form-control">
+                    <!-- Opções preenchidas dinamicamente -->
+                  </select>
+                </div>
+              </div>
+
+              <!-- 5. Endereço e Contato -->
+              <div class="admission-section">
+                <h3 class="section-title">📍 5. Endereço Residencial & Contatos</h3>
+                <div class="form-row cols-3">
+                  <div class="form-group" style="grid-column: span 2;">
+                    <label class="form-label" for="adm-endereco">Logradouro (Rua, Av, Nº)</label>
+                    <input type="text" id="adm-endereco" class="form-control" placeholder="Rua exemplo, 123">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="adm-complemento">Complemento</label>
+                    <input type="text" id="adm-complemento" class="form-control" placeholder="Apto, bloco">
+                  </div>
+                </div>
+
+                <div class="form-row cols-3">
+                  <div class="form-group">
+                    <label class="form-label" for="adm-bairro">Bairro</label>
+                    <input type="text" id="adm-bairro" class="form-control">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="adm-cep">CEP</label>
+                    <input type="text" id="adm-cep" class="form-control" placeholder="00000-000">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="adm-cidade">Cidade / UF</label>
+                    <input type="text" id="adm-cidade" class="form-control" placeholder="Rio de Janeiro - RJ">
+                  </div>
+                </div>
+
+                <div class="form-row cols-2">
+                  <div class="form-group">
+                    <label class="form-label" for="adm-telefone">Telefone Fixo</label>
+                    <input type="text" id="adm-telefone" class="form-control">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="adm-celular">Celular / WhatsApp</label>
+                    <input type="text" id="adm-celular" class="form-control">
+                  </div>
+                </div>
+              </div>
+
+              <!-- Alerta de Observações Obrigatórias -->
+              <div style="background: var(--bg-muted); border: 1px solid var(--border-color); padding: 12px 16px; border-radius: var(--radius-md); font-size: 0.8rem; color: var(--text-muted); margin-bottom: 20px;">
+                <strong>⚠️ OBSERVAÇÕES:</strong> Anexar cópia da certidão de nascimento e da carteira de vacinação dos filhos menores de 14 anos e certificado de matrícula escolar para maiores de 6 anos.
+              </div>
+
+              <div class="admission-actions-bar no-print">
+                <button type="button" class="btn btn-secondary" id="btn-adm-reset">Limpar Ficha</button>
+                <button type="submit" class="btn btn-success btn-lg">💾 Salvar & Cadastrar Funcionário</button>
+              </div>
+            </form>
+          </div>
+        </section>
+
+      </main>
     </div>
-    <button class="btn btn-secondary btn-sm" id="btn-exit-impersonation">⬅️ Sair da Empresa e Voltar ao Painel Admin</button>
   </div>
-
-  <!-- HEADER PRINCIPAL (OCULTO NA TELA DE LOGIN) -->
-  <header class="app-header" id="main-app-header" style="display: none;">
-    <div class="header-top">
-      <div class="brand-section">
-        <div class="brand-icon">⏱️</div>
-        <div>
-          <h1 class="brand-title">PontoGestão Pro</h1>
-          <p class="brand-subtitle">Controle de Horas, Ponto & Gestão SaaS</p>
-        </div>
-      </div>
-
-      <div class="company-badge-header" id="header-company-info">
-        <span class="empresa-name" id="hdr-empresa-name">Minha Empresa</span>
-        <span class="cycle-info" id="hdr-cycle-info">Ciclo: 21/06/2026 a 21/07/2026</span>
-        <button class="btn btn-secondary btn-sm" id="btn-edit-company" title="Editar dados da Empresa">⚙️ Configurações</button>
-      </div>
-
-      <div class="header-actions">
-        <div id="user-session-badge" style="display: flex; align-items: center; gap: 6px; background: var(--bg-muted); padding: 4px 10px; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">
-          <span style="font-size: 0.8rem; color: var(--text-muted);">Usuário:</span>
-          <span id="badge-user-name" style="font-size: 0.85rem; font-weight: 700; color: var(--color-primary);"></span>
-        </div>
-        <button class="btn btn-secondary btn-sm" id="btn-open-change-password" title="Alterar Senha de Acesso">🔑 Alterar Senha</button>
-        <button class="btn btn-secondary btn-sm" id="btn-export-backup" title="Exportar Backup dos Dados">💾 Backup</button>
-        <button class="btn btn-secondary btn-sm" id="btn-import-backup" title="Restaurar Backup">📂 Restaurar</button>
-        <input type="file" id="file-import-backup" accept=".json" style="display:none">
-        <button class="btn btn-danger btn-sm" id="btn-logout" title="Sair do Sistema">🚪 Sair</button>
-      </div>
-    </div>
-
-    <!-- BARRA DE NAVEGAÇÃO ENTRE MÓDULOS -->
-    <nav class="app-nav" id="main-app-nav">
-      <!-- Aba especial exclusiva do Administrador -->
-      <button class="nav-tab" data-target="view-admin" id="tab-nav-admin" style="display: none; background: #fef3c7; color: #92400e; font-weight: 700;">
-        <span>👑</span> Painel Admin (Assinantes)
-      </button>
-
-      <button class="nav-tab active" data-target="view-home" id="tab-nav-home">
-        <span>🏠</span> Início / Funcionários
-      </button>
-      <button class="nav-tab" data-target="view-cartao" id="tab-nav-cartao">
-        <span>📅</span> Cartão de Ponto Individual
-      </button>
-      <button class="nav-tab" data-target="view-resumo" id="tab-nav-resumo">
-        <span>📊</span> Resumo de Horas
-      </button>
-      <button class="nav-tab" data-target="view-admissao" id="tab-nav-admissao">
-        <span>📝</span> Ficha de Admissão
-      </button>
-      <button class="nav-tab" data-target="view-folha" id="tab-nav-folha">
-        <span>📄</span> Folha de Ponto / Impressão
-      </button>
-    </nav>
-  </header>
-
-  <!-- CONTEÚDO PRINCIPAL -->
-  <main class="app-main" id="app-main-content">
-
-    <!-- ====================================================================
-         VIEW 0: TELA DE LOGIN (AUTENTICAÇÃO POR CNPJ, RAZÃO OU EMAIL)
-         ==================================================================== -->
-    <section class="view-section active" id="view-login">
-      <div class="login-container">
-        <div class="login-card">
-          <div class="login-header">
-            <div class="login-brand-icon">⏱️</div>
-            <h2 class="login-title">PontoGestão Pro</h2>
-            <p class="login-subtitle">Acesso Seguro ao Sistema de Ponto & Gestão</p>
-          </div>
-
-          <div class="login-alert" id="login-error-msg"></div>
-
-          <form id="form-login">
-            <div class="form-group">
-              <label class="form-label" for="login-identifier">CNPJ, Razão Social ou E-mail</label>
-              <input type="text" id="login-identifier" class="form-control" placeholder="CNPJ, Razão Social ou E-mail" required autofocus>
-            </div>
-
-            <div class="form-group">
-              <label class="form-label" for="login-password">Senha de Acesso</label>
-              <input type="password" id="login-password" class="form-control" placeholder="Digite sua senha" required>
-            </div>
-
-            <button type="submit" class="btn btn-primary btn-lg" id="btn-submit-login" style="width: 100%; margin-top: 10px;">
-              Entrar no Sistema
-            </button>
-          </form>
-
-          <div class="login-demo-box">
-            <strong>🔑 Credenciais de Demonstração / Acesso:</strong>
-            <ul>
-              <li><strong>Assinante Demo:</strong> <code>64.864.904/0001-48</code> | Senha: <code>123456</code></li>
-              <li><strong>Administrador:</strong> <code>admin</code> | Senha: <code>admin123</code></li>
-            </ul>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ====================================================================
-         VIEW 0.1: PAINEL ADMINISTRATIVO (SUPER ADMIN)
-         ==================================================================== -->
-    <section class="view-section" id="view-admin">
-      <div class="admin-header-toolbar">
-        <div>
-          <h2 style="font-size: 1.4rem; font-weight: 800; color: var(--color-primary);">👑 Painel de Controle dos Assinantes</h2>
-          <p style="color: var(--text-muted); font-size: 0.85rem;">Gerencie empresas clientes, controle mensalidades, planos e permissões de acesso</p>
-        </div>
-        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-          <button class="btn btn-success" id="btn-admin-new-tenant">➕ Novo Assinante</button>
-          <button class="btn btn-secondary" id="btn-admin-change-pass">🔑 Alterar Senha de Admin</button>
-          <button class="btn btn-secondary" id="btn-admin-export-global">💾 Backup Geral SaaS</button>
-          <button class="btn btn-secondary" id="btn-admin-import-global">📂 Restaurar Base</button>
-          <input type="file" id="file-import-global" accept=".json" style="display: none;">
-        </div>
-      </div>
-
-      <!-- KPIs do SaaS -->
-      <div class="admin-kpi-grid">
-        <div class="kpi-card">
-          <div class="kpi-icon primary">🏢</div>
-          <div class="kpi-data">
-            <div class="kpi-label">Total Assinantes</div>
-            <div class="kpi-value" id="kpi-total-tenants">0</div>
-          </div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-icon success">✅</div>
-          <div class="kpi-data">
-            <div class="kpi-label">Assinantes Ativos</div>
-            <div class="kpi-value" id="kpi-active-tenants" style="color: var(--color-success);">0</div>
-          </div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-icon danger">⛔</div>
-          <div class="kpi-data">
-            <div class="kpi-label">Bloqueados / Suspensos</div>
-            <div class="kpi-value" id="kpi-blocked-tenants" style="color: var(--color-danger);">0</div>
-          </div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-icon warning">💰</div>
-          <div class="kpi-data">
-            <div class="kpi-label">Receita Estimada (MRR)</div>
-            <div class="kpi-value" id="kpi-mrr-estimate" style="color: var(--color-accent); font-size: 1.25rem;">R$ 0,00</div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Tabela de Gestão de Assinantes -->
-      <div class="card">
-        <div class="card-header">
-          <h3 class="card-title">Empresas Cadastradas</h3>
-        </div>
-        <div class="admin-search-bar">
-          <input type="text" id="admin-search-input" class="form-control admin-search-input" placeholder="🔍 Buscar por Razão Social, CNPJ ou E-mail...">
-          <select id="admin-filter-status" class="form-control" style="width: auto; min-width: 160px;">
-            <option value="todos">Todos os Status</option>
-            <option value="ativo">Somente Ativos</option>
-            <option value="bloqueado">Somente Bloqueados</option>
-          </select>
-        </div>
-
-        <div class="admin-table-wrapper">
-          <table class="admin-table">
-            <thead>
-              <tr>
-                <th>Razão Social</th>
-                <th>CNPJ</th>
-                <th>E-mail</th>
-                <th>Plano</th>
-                <th>Mensalidade</th>
-                <th>Vencimento</th>
-                <th>Status</th>
-                <th style="text-align: center;">Ações</th>
-              </tr>
-            </thead>
-            <tbody id="admin-tenants-tbody">
-              <!-- Renderizado dinamicamente via JS -->
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-
-    <!-- ====================================================================
-         VIEW 1: INÍCIO (HOME) & FUNCIONÁRIOS
-         ==================================================================== -->
-    <section class="view-section" id="view-home">
-      <div class="home-grid">
-        <!-- Card Lateral: Dados da Empresa & Ciclo -->
-        <div class="card company-settings-card">
-          <div class="card-header">
-            <h2 class="card-title">🏢 Dados da Empresa</h2>
-          </div>
-          <form id="form-company-quick-edit">
-            <div class="form-group">
-              <label class="form-label" for="inp-home-empresa">Razão Social</label>
-              <input type="text" id="inp-home-empresa" class="form-control" required>
-            </div>
-            <div class="form-group">
-              <label class="form-label" for="inp-home-cnpj">CNPJ</label>
-              <input type="text" id="inp-home-cnpj" class="form-control" required>
-            </div>
-            <div class="form-group">
-              <label class="form-label" for="inp-home-endereco">Endereço</label>
-              <input type="text" id="inp-home-endereco" class="form-control" required>
-            </div>
-            <div class="form-group">
-              <label class="form-label" for="inp-home-iniciociclo">Início do Ciclo (31 dias)</label>
-              <input type="date" id="inp-home-iniciociclo" class="form-control" required>
-            </div>
-            <button type="submit" class="btn btn-primary" style="width: 100%;">Salvar Configurações</button>
-          </form>
-
-          <div class="quick-actions-box">
-            <h3 class="form-label" style="margin-top: 12px;">Ações Rápidas do Sistema</h3>
-            <button class="btn btn-secondary" id="btn-quick-folha-ponto">📄 Emitir Folha de Ponto (Lote)</button>
-            <button class="btn btn-secondary" id="btn-quick-resumo">📊 Ver Resumo de Horas</button>
-            <button class="btn btn-secondary" id="btn-quick-admissao">📝 Nova Ficha de Admissão</button>
-          </div>
-        </div>
-
-        <!-- Lista / Grade de Funcionários (Equivalente aos 22 slots f1..f22) -->
-        <div class="card">
-          <div class="card-header">
-            <h2 class="card-title">👥 Quadro de Colaboradores (<span id="count-employees">19</span>/22)</h2>
-            <button class="btn btn-primary btn-sm" id="btn-open-new-emp-modal">➕ Cadastrar Colaborador</button>
-          </div>
-
-          <div class="employees-grid-container" id="employees-grid">
-            <!-- Renderizado dinamicamente via JS -->
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ====================================================================
-         VIEW 2: CARTÃO DE PONTO INDIVIDUAL (f1..f22)
-         ==================================================================== -->
-    <section class="view-section" id="view-cartao">
-      <div class="timecard-header-bar no-print">
-        <div class="employee-select-group">
-          <label class="form-label" for="select-active-employee" style="margin:0;">Colaborador:</label>
-          <select id="select-active-employee" class="form-control" style="width: auto;">
-            <!-- Preenchido via JS com f1..f22 -->
-          </select>
-        </div>
-
-        <div class="timecard-summary-pills" id="timecard-stats-bar">
-          <div class="stat-pill">
-            <span class="label">Escala / Carga</span>
-            <span class="value" id="stat-carga-horaria">07:20</span>
-          </div>
-          <div class="stat-pill">
-            <span class="label">Total Trabalhado</span>
-            <span class="value" id="stat-total-trabalhado">00:00</span>
-          </div>
-          <div class="stat-pill">
-            <span class="label">Hs. 50%</span>
-            <span class="value" id="stat-hs50" style="color:var(--color-success);">00:00</span>
-          </div>
-          <div class="stat-pill">
-            <span class="label">Hs. 100%</span>
-            <span class="value" id="stat-hs100" style="color:var(--color-warning);">00:00</span>
-          </div>
-          <div class="stat-pill">
-            <span class="label">Ad. Noturno</span>
-            <span class="value" id="stat-adnot" style="color:#7c3aed;">00:00</span>
-          </div>
-          <div class="stat-pill">
-            <span class="label">Faltas / Atrasos</span>
-            <span class="value" id="stat-faltas" style="color:var(--color-danger);">00:00</span>
-          </div>
-        </div>
-
-        <div class="timecard-nav-controls">
-          <button class="btn btn-secondary btn-sm" id="btn-tc-prev">◀ Anterior</button>
-          <button class="btn btn-secondary btn-sm" id="btn-tc-next">Próximo ▶</button>
-          <button class="btn btn-danger btn-sm" id="btn-tc-clear-hours" title="Executar macro limparHoras">🗑️ Limpar Horas</button>
-          <button class="btn btn-secondary btn-sm" id="btn-tc-print">🖨️ Imprimir</button>
-          <button class="btn btn-primary btn-sm" id="btn-tc-pdf">📥 PDF</button>
-        </div>
-      </div>
-
-      <!-- Tabela dos 31 dias com inputs e cálculos em tempo real -->
-      <div class="timecard-table-wrapper" id="timecard-printable-area">
-        <table class="timecard-table" id="table-timecard">
-          <thead>
-            <tr>
-              <th style="width: 100px;">Data</th>
-              <th style="width: 110px;">Evento</th>
-              <th>Entrada</th>
-              <th>Int. Saída</th>
-              <th>Int. Retorno</th>
-              <th>Saída</th>
-              <th>Total</th>
-              <th>Difer.</th>
-              <th>Ad. Not</th>
-              <th>Feriado</th>
-              <th>Hs. 50%</th>
-              <th>Hs. 100%</th>
-              <th>Dom</th>
-              <th>Faltas</th>
-            </tr>
-          </thead>
-          <tbody id="tbody-timecard-days">
-            <!-- 31 linhas renderizadas dinamicamente -->
-          </tbody>
-          <tfoot>
-            <tr id="tfoot-timecard-totals">
-              <td colspan="6" style="text-align: right; padding-right: 14px;">TOTAIS ACUMULADOS NO CICLO:</td>
-              <td id="tot-col-total">00:00</td>
-              <td>-</td>
-              <td id="tot-col-adnot">00:00</td>
-              <td id="tot-col-feriado">00:00</td>
-              <td id="tot-col-hs50">00:00</td>
-              <td id="tot-col-hs100">00:00</td>
-              <td id="tot-col-dom">00:00</td>
-              <td id="tot-col-faltas">00:00</td>
-            </tr>
-          </tfoot>
-        </table>
-      </div>
-    </section>
-
-    <!-- ====================================================================
-         VIEW 3: RESUMO DE HORAS (resumoHoras)
-         ==================================================================== -->
-    <section class="view-section" id="view-resumo">
-      <div class="resumo-toolbar no-print">
-        <div>
-          <h2 style="font-size: 1.3rem; font-weight: 700; color: var(--color-primary);">Quadro Geral - Resumo de Horas</h2>
-          <p style="color: var(--text-muted); font-size: 0.85rem;">Consolidado de horas extras, adicionais noturnos e faltas de todos os colaboradores</p>
-        </div>
-        <div style="display: flex; gap: 8px;">
-          <button class="btn btn-secondary" id="btn-resumo-print">🖨️ Imprimir Resumo</button>
-          <button class="btn btn-primary" id="btn-resumo-pdf">📥 Exportar PDF</button>
-        </div>
-      </div>
-
-      <div class="resumo-header-info" id="resumo-header-block">
-        <div>
-          <span class="form-label">Empresa</span>
-          <strong id="resumo-empresa-lbl">-</strong>
-        </div>
-        <div>
-          <span class="form-label">CNPJ</span>
-          <strong id="resumo-cnpj-lbl">-</strong>
-        </div>
-        <div>
-          <span class="form-label">Período de Apuração</span>
-          <strong id="resumo-periodo-lbl">-</strong>
-        </div>
-      </div>
-
-      <div class="resumo-table-container" id="resumo-printable-area">
-        <table class="resumo-table" id="table-resumo-horas">
-          <thead>
-            <tr>
-              <th style="width: 50px;">ID</th>
-              <th>Funcionário</th>
-              <th class="num-col">Ad. Not</th>
-              <th class="num-col">Feriado</th>
-              <th class="num-col">Hs. 50%</th>
-              <th class="num-col">Hs. 100%</th>
-              <th class="num-col">Dom</th>
-              <th class="num-col">Faltas</th>
-            </tr>
-          </thead>
-          <tbody id="tbody-resumo-horas">
-            <!-- 22 linhas preenchidas via JS -->
-          </tbody>
-          <tfoot>
-            <tr id="tfoot-resumo-horas">
-              <td colspan="2">TOTAIS GERAIS:</td>
-              <td class="num-col" id="sum-adnot">00:00</td>
-              <td class="num-col" id="sum-feriado">00:00</td>
-              <td class="num-col" id="sum-hs50">00:00</td>
-              <td class="num-col" id="sum-hs100">00:00</td>
-              <td class="num-col" id="sum-dom">00:00</td>
-              <td class="num-col" id="sum-faltas">00:00</td>
-            </tr>
-          </tfoot>
-        </table>
-      </div>
-    </section>
-
-    <!-- ====================================================================
-         VIEW 4: FICHA DE ADMISSÃO (admissao)
-         ==================================================================== -->
-    <section class="view-section" id="view-admissao">
-      <div class="admission-form-wrapper" id="admission-printable-area">
-        <div class="card-header" style="border-bottom: 2px solid var(--color-primary); margin-bottom: 20px;">
-          <div>
-            <h2 style="font-size: 1.25rem; font-weight: 800; color: var(--color-primary);">FICHA PARA ADMISSÃO DE FUNCIONÁRIO</h2>
-            <p style="font-size: 0.85rem; color: var(--text-muted);" id="adm-empresa-subhead">VIA TAQUALITO COMÉRCIO DE ALIMENTOS LTDA | CNPJ: 64.864.904/0001-48</p>
-          </div>
-          <div class="no-print" style="display:flex; gap: 8px;">
-            <button class="btn btn-danger btn-sm" id="btn-adm-clear">🗑️ Limpar Formulário</button>
-            <button class="btn btn-secondary btn-sm" id="btn-adm-print">🖨️ Imprimir</button>
-            <button class="btn btn-primary btn-sm" id="btn-adm-pdf">📥 PDF</button>
-          </div>
-        </div>
-
-        <form id="form-admission">
-          <!-- 1. Dados do Cargo e Jornada -->
-          <div class="admission-section">
-            <h3 class="section-title">💼 1. Cargo & Horário de Trabalho</h3>
-            <div class="form-row cols-3">
-              <div class="form-group" style="grid-column: span 2;">
-                <label class="form-label" for="adm-nome">Nome Completo do Funcionário *</label>
-                <input type="text" id="adm-nome" class="form-control" required placeholder="Nome completo">
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="adm-funcao">Função *</label>
-                <select id="adm-funcao" class="form-control" required>
-                  <!-- Funções preenchidas dinamicamente -->
-                </select>
-              </div>
-            </div>
-
-            <div class="form-row cols-4">
-              <div class="form-group">
-                <label class="form-label" for="adm-data-admissao">Data de Admissão</label>
-                <input type="date" id="adm-data-admissao" class="form-control">
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="adm-jornada">Jornada Diária</label>
-                <input type="text" id="adm-jornada" class="form-control" placeholder="07:20">
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="adm-escala">Escala *</label>
-                <select id="adm-escala" class="form-control">
-                  <option value="6x1">6x1</option>
-                  <option value="12x36">12x36</option>
-                </select>
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="adm-salario">Salário (R$)</label>
-                <input type="text" id="adm-salario" class="form-control" placeholder="R$ 0,00">
-              </div>
-            </div>
-
-            <div class="form-row cols-3">
-              <div class="form-group">
-                <label class="form-label" for="adm-hora-entrada">Hora de Entrada</label>
-                <input type="time" id="adm-hora-entrada" class="form-control">
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="adm-intervalo">Intervalo</label>
-                <input type="text" id="adm-intervalo" class="form-control" placeholder="12:00 às 13:00">
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="adm-hora-saida">Hora de Saída</label>
-                <input type="time" id="adm-hora-saida" class="form-control">
-              </div>
-            </div>
-          </div>
-
-          <!-- 2. Vale Transporte -->
-          <div class="admission-section">
-            <h3 class="section-title">🚌 2. Transporte</h3>
-            <div class="form-row cols-4">
-              <div class="form-group">
-                <label class="form-label" for="adm-vt-ida-qtd">Residência/Trabalho - Qtd</label>
-                <input type="number" id="adm-vt-ida-qtd" class="form-control" value="1" min="0">
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="adm-vt-ida-val">Valor Passagem (Ida)</label>
-                <input type="text" id="adm-vt-ida-val" class="form-control" value="R$ 4,30">
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="adm-vt-volta-qtd">Trabalho/Residência - Qtd</label>
-                <input type="number" id="adm-vt-volta-qtd" class="form-control" value="1" min="0">
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="adm-vt-volta-val">Valor Passagem (Volta)</label>
-                <input type="text" id="adm-vt-volta-val" class="form-control" value="R$ 4,30">
-              </div>
-            </div>
-          </div>
-
-          <!-- 3. Dados Familiares -->
-          <div class="admission-section">
-            <h3 class="section-title">👨‍👩‍👦 3. Filiação, Estado Civil & Dependentes</h3>
-            <div class="form-row cols-2">
-              <div class="form-group">
-                <label class="form-label" for="adm-nome-pai">Nome do Pai</label>
-                <input type="text" id="adm-nome-pai" class="form-control">
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="adm-nome-mae">Nome da Mãe</label>
-                <input type="text" id="adm-nome-mae" class="form-control">
-              </div>
-            </div>
-
-            <div class="form-row cols-3">
-              <div class="form-group">
-                <label class="form-label">Estado Civil</label>
-                <div class="radio-checkbox-group">
-                  <label><input type="radio" name="adm-estado-civil" value="Solteiro(a)" checked> Solteiro(a)</label>
-                  <label><input type="radio" name="adm-estado-civil" value="Casado(a)"> Casado(a)</label>
-                  <label><input type="radio" name="adm-estado-civil" value="Outro"> Outro</label>
-                </div>
-              </div>
-              <div class="form-group" style="grid-column: span 2;">
-                <label class="form-label" for="adm-nome-conjuge">Nome do Cônjuge</label>
-                <input type="text" id="adm-nome-conjuge" class="form-control">
-              </div>
-            </div>
-
-            <div class="form-row cols-3">
-              <div class="form-group">
-                <label class="form-label">Filhos menores de 14 anos?</label>
-                <div class="radio-checkbox-group">
-                  <label><input type="radio" name="adm-filhos" value="Nao" checked> Não</label>
-                  <label><input type="radio" name="adm-filhos" value="Sim"> Sim</label>
-                </div>
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="adm-filhos-qtd">Quantos Filhos?</label>
-                <input type="number" id="adm-filhos-qtd" class="form-control" min="0" placeholder="0">
-              </div>
-            </div>
-          </div>
-
-          <!-- 4. Documentos Obrigatórios -->
-          <div class="admission-section">
-            <h3 class="section-title">📄 4. Documentos Obrigatórios</h3>
-            <div class="form-row cols-3">
-              <div class="form-group">
-                <label class="form-label" for="adm-ctps-num">CTPS nº</label>
-                <input type="text" id="adm-ctps-num" class="form-control">
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="adm-ctps-serie">Série</label>
-                <input type="text" id="adm-ctps-serie" class="form-control">
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="adm-ctps-uf">UF</label>
-                <input type="text" id="adm-ctps-uf" class="form-control" maxlength="2" placeholder="RJ">
-              </div>
-            </div>
-
-            <div class="form-row cols-3">
-              <div class="form-group">
-                <label class="form-label" for="adm-rg-num">RG nº</label>
-                <input type="text" id="adm-rg-num" class="form-control">
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="adm-rg-emissor">Órgão Emissor</label>
-                <input type="text" id="adm-rg-emissor" class="form-control" placeholder="DETRAN">
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="adm-rg-uf">UF</label>
-                <input type="text" id="adm-rg-uf" class="form-control" maxlength="2" placeholder="RJ">
-              </div>
-            </div>
-
-            <div class="form-row cols-2">
-              <div class="form-group">
-                <label class="form-label" for="adm-cpf">CPF nº *</label>
-                <input type="text" id="adm-cpf" class="form-control" placeholder="000.000.000-00">
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="adm-pis">PIS/PASEP</label>
-                <input type="text" id="adm-pis" class="form-control">
-              </div>
-            </div>
-
-            <div class="form-row cols-2">
-              <div class="form-group">
-                <label class="form-label" for="adm-reservista">Certificado de Reservista nº</label>
-                <input type="text" id="adm-reservista" class="form-control">
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="adm-reservista-cat">Categoria</label>
-                <input type="text" id="adm-reservista-cat" class="form-control">
-              </div>
-            </div>
-
-            <div class="form-row cols-2">
-              <div class="form-group">
-                <label class="form-label" for="adm-titulo">Título de Eleitor</label>
-                <input type="text" id="adm-titulo" class="form-control">
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="adm-instrucao">Grau de Instrução *</label>
-                <select id="adm-instrucao" class="form-control" required>
-                  <!-- Graus de instrução via JS -->
-                </select>
-              </div>
-            </div>
-          </div>
-
-          <!-- 5. Endereço e Contato -->
-          <div class="admission-section">
-            <h3 class="section-title">📍 5. Endereço & Contatos</h3>
-            <div class="form-row cols-3">
-              <div class="form-group" style="grid-column: span 2;">
-                <label class="form-label" for="adm-endereco">Endereço Residencial</label>
-                <input type="text" id="adm-endereco" class="form-control" placeholder="Rua, número">
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="adm-complemento">Complemento</label>
-                <input type="text" id="adm-complemento" class="form-control" placeholder="Apto, bloco">
-              </div>
-            </div>
-
-            <div class="form-row cols-3">
-              <div class="form-group">
-                <label class="form-label" for="adm-bairro">Bairro</label>
-                <input type="text" id="adm-bairro" class="form-control">
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="adm-cep">CEP</label>
-                <input type="text" id="adm-cep" class="form-control" placeholder="00000-000">
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="adm-cidade">Cidade / UF</label>
-                <input type="text" id="adm-cidade" class="form-control" placeholder="Rio de Janeiro - RJ">
-              </div>
-            </div>
-
-            <div class="form-row cols-2">
-              <div class="form-group">
-                <label class="form-label" for="adm-telefone">Telefone Fixo</label>
-                <input type="text" id="adm-telefone" class="form-control">
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="adm-celular">Celular / WhatsApp</label>
-                <input type="text" id="adm-celular" class="form-control">
-              </div>
-            </div>
-          </div>
-
-          <!-- Alerta de Observações Obrigatórias -->
-          <div style="background: var(--bg-muted); border: 1px solid var(--border-color); padding: 12px 16px; border-radius: var(--radius-md); font-size: 0.8rem; color: var(--text-muted); margin-bottom: 20px;">
-            <strong>⚠️ OBSERVAÇÕES:</strong> Anexar cópia da certidão de nascimento e da carteira de vacinação dos filhos menores de 14 anos e certificado de matrícula escolar para maiores de 6 anos.
-          </div>
-
-          <div class="admission-actions-bar no-print">
-            <button type="button" class="btn btn-secondary" id="btn-adm-reset">Limpar Ficha</button>
-            <button type="submit" class="btn btn-success btn-lg">💾 Salvar & Cadastrar Funcionário</button>
-          </div>
-        </form>
-      </div>
-    </section>
-
-    <!-- ====================================================================
-         VIEW 5: FOLHA DE PONTO (folhaPonto) & PRÉVIA OFICIAL
-         ==================================================================== -->
-    <section class="view-section" id="view-folha">
-      <div class="resumo-toolbar no-print">
-        <div>
-          <h2 style="font-size: 1.3rem; font-weight: 700; color: var(--color-primary);">Emissão da Folha de Ponto</h2>
-          <p style="color: var(--text-muted); font-size: 0.85rem;">Geração de espelho de ponto oficial para conferência e assinatura mensal</p>
-        </div>
-        <div style="display: flex; gap: 8px;">
-          <button class="btn btn-secondary" id="btn-open-folha-batch-dialog">📑 Imprimir por Intervalo (Lote)</button>
-          <button class="btn btn-primary" id="btn-folha-print-single">🖨️ Imprimir Colaborador Atual</button>
-        </div>
-      </div>
-
-      <!-- Pré-visualização da Folha de Ponto Individual -->
-      <div class="folha-preview-wrapper" id="folha-preview-single">
-        <!-- Renderizada dinamicamente com dados do funcionário selecionado -->
-      </div>
-    </section>
-
-  </main>
 
   <!-- ====================================================================
        CONTAINER DE IMPRESSÃO EM LOTE (OCULTO EM TELA, VISÍVEL NO PRINT)

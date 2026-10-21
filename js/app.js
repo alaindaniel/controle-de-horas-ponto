@@ -1,14 +1,15 @@
 /**
  * Controlador Principal da Aplicação
- * Gerencia autenticação, multi-tenancy, painel administrativo,
- * navegação, renderização, eventos e interação do usuário
+ * Gerencia autenticação, multi-tenancy, navegação com histórico (Voltar/Início),
+ * layout estilo Fechamento de Caixa 2026, cálculo de horas, relatórios e impressão.
  */
 
 document.addEventListener('DOMContentLoaded', () => {
-  // Estado da Aplicação
+  // Estado Global da Aplicação
   const state = {
     session: StorageManager.getSession(),
-    currentView: 'view-home',
+    currentView: sessionStorage.getItem('ponto_active_view') || 'view-home',
+    viewHistory: ['view-home'],
     activeEmployeeId: 1,
     company: StorageManager.getCompany(),
     employees: StorageManager.getEmployees(),
@@ -28,6 +29,7 @@ document.addEventListener('DOMContentLoaded', () => {
     reloadTenantData();
     populateSelectOptions();
     bindGlobalEvents();
+    bindNavigationEvents();
     bindAuthAndAdminEvents();
     updateAuthUI();
   }
@@ -42,49 +44,60 @@ document.addEventListener('DOMContentLoaded', () => {
   // Atualiza a interface de acordo com a sessão ativa (Admin, Empresa ou Deslogado)
   function updateAuthUI() {
     state.session = StorageManager.getSession();
-    const mainHeader = document.getElementById('main-header');
+    const body = document.body;
     const impBanner = document.getElementById('impersonation-banner');
     const tabNavAdmin = document.getElementById('tab-nav-admin');
     const btnOpenChangeAdmin = document.getElementById('btn-open-change-admin-password');
     const btnOpenChangeCompany = document.getElementById('btn-open-change-company-password');
     const userDisplayName = document.getElementById('user-display-name');
     const userRoleBadge = document.getElementById('user-role-badge');
+    const sidebarRoleBadge = document.getElementById('sidebar-role-badge');
+    const sidebarUserName = document.getElementById('sidebar-user-name');
+    const sidebarCompName = document.getElementById('sidebar-company-name');
+    const sidebarCycleBadge = document.getElementById('sidebar-cycle-badge');
 
     if (!state.session) {
-      // NÃO AUTENTICADO
-      if (mainHeader) mainHeader.style.display = 'none';
+      // NÃO AUTENTICADO: tela de login
+      body.classList.add('not-authenticated');
+      body.classList.remove('authenticated');
       if (impBanner) impBanner.style.display = 'none';
-      switchView('view-login');
+      switchView('view-login', false);
       return;
     }
 
-    // AUTENTICADO
-    if (mainHeader) mainHeader.style.display = 'block';
+    // AUTENTICADO: exibe layout completo (Sidebar e Header)
+    body.classList.remove('not-authenticated');
+    body.classList.add('authenticated');
 
     if (state.session.role === 'admin') {
       // PERFIL SUPER ADMIN
-      if (tabNavAdmin) tabNavAdmin.style.display = 'inline-flex';
+      if (tabNavAdmin) tabNavAdmin.style.display = 'flex';
       if (btnOpenChangeAdmin) btnOpenChangeAdmin.style.display = 'inline-flex';
       if (btnOpenChangeCompany) btnOpenChangeCompany.style.display = 'none';
 
       if (StorageManager.isImpersonating()) {
-        // Modo Impersonação (Suporte a uma empresa)
-        if (impBanner) impBanner.style.display = 'block';
+        // Modo Suporte / Impersonação de empresa cliente
+        if (impBanner) impBanner.style.display = 'flex';
         const impTenantName = document.getElementById('impersonation-tenant-name');
         if (impTenantName) impTenantName.textContent = state.session.tenant?.razaoSocial || 'Empresa Cliente';
+
         if (userRoleBadge) {
           userRoleBadge.textContent = 'Admin (Suporte)';
-          userRoleBadge.className = 'user-badge warning';
+          userRoleBadge.className = 'user-role-tag warning';
         }
+        if (sidebarRoleBadge) sidebarRoleBadge.textContent = 'Admin (Suporte)';
         if (userDisplayName) userDisplayName.textContent = `${state.session.user?.nome || 'Admin'} ➔ ${state.session.tenant?.razaoSocial}`;
+        if (sidebarUserName) sidebarUserName.textContent = state.session.tenant?.razaoSocial || 'Empresa';
       } else {
-        // Painel Normal de Admin
+        // Super Admin Pleno
         if (impBanner) impBanner.style.display = 'none';
         if (userRoleBadge) {
           userRoleBadge.textContent = 'Super Admin';
-          userRoleBadge.className = 'user-badge admin';
+          userRoleBadge.className = 'user-role-tag admin';
         }
+        if (sidebarRoleBadge) sidebarRoleBadge.textContent = 'Super Admin';
         if (userDisplayName) userDisplayName.textContent = state.session.user?.nome || 'Administrador Geral';
+        if (sidebarUserName) sidebarUserName.textContent = 'Administrador do Sistema';
       }
 
       reloadTenantData();
@@ -92,12 +105,12 @@ document.addEventListener('DOMContentLoaded', () => {
       refreshCompanyForm();
       renderAdminPanel();
 
-      // Se estava no login, direciona para o painel admin ou home
-      if (state.currentView === 'view-login') {
-        switchView(StorageManager.isImpersonating() ? 'view-home' : 'view-admin');
-      } else {
-        refreshActiveView();
+      // Restaura a view ativa salva
+      let targetView = state.currentView;
+      if (!targetView || targetView === 'view-login') {
+        targetView = StorageManager.isImpersonating() ? 'view-home' : 'view-admin';
       }
+      switchView(targetView, false);
 
     } else {
       // PERFIL EMPRESA / CLIENTE
@@ -106,25 +119,29 @@ document.addEventListener('DOMContentLoaded', () => {
       if (btnOpenChangeAdmin) btnOpenChangeAdmin.style.display = 'none';
       if (btnOpenChangeCompany) btnOpenChangeCompany.style.display = 'inline-flex';
 
+      const razao = state.session.tenant?.razaoSocial || state.company.empresa || 'Minha Empresa';
       if (userRoleBadge) {
         userRoleBadge.textContent = 'Empresa';
-        userRoleBadge.className = 'user-badge company';
+        userRoleBadge.className = 'user-role-tag company';
       }
-      if (userDisplayName) {
-        userDisplayName.textContent = state.session.tenant?.razaoSocial || state.company.empresa || 'Minha Empresa';
-      }
+      if (sidebarRoleBadge) sidebarRoleBadge.textContent = 'Empresa';
+      if (userDisplayName) userDisplayName.textContent = razao;
+      if (sidebarUserName) sidebarUserName.textContent = razao;
 
       reloadTenantData();
       renderHeaderInfo();
       refreshCompanyForm();
 
-      // Bloqueia qualquer acesso de cliente à view de admin
-      if (state.currentView === 'view-login' || state.currentView === 'view-admin') {
-        switchView('view-home');
-      } else {
-        refreshActiveView();
+      // Bloqueia qualquer acesso indevido à área admin
+      let targetView = state.currentView;
+      if (!targetView || targetView === 'view-login' || targetView === 'view-admin') {
+        targetView = 'view-home';
       }
+      switchView(targetView, false);
     }
+
+    if (sidebarCompName) sidebarCompName.textContent = state.company.empresa || 'Empresa';
+    if (sidebarCycleBadge) sidebarCycleBadge.textContent = `Ciclo: ${state.company.inicioCiclo || '2026'}`;
   }
 
   // Preenche opções estáticas de selects
@@ -146,7 +163,7 @@ document.addEventListener('DOMContentLoaded', () => {
     refreshCompanyForm();
   }
 
-  // Atualiza campos do formulário rápido da empresa
+  // Atualiza campos do formulário da empresa
   function refreshCompanyForm() {
     const inpEmpresa = document.getElementById('inp-home-empresa');
     const inpCnpj = document.getElementById('inp-home-cnpj');
@@ -182,31 +199,87 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // ==========================================================================
-  // NAVEGAÇÃO ENTRE ABAS / TELAS
+  // NAVEGAÇÃO ENTRE TELAS, HISTÓRICO & BREADCRUMBS
   // ==========================================================================
 
-  function switchView(targetViewId) {
-    // Verificações de segurança
+  function switchView(targetViewId, addToHistory = true) {
     if (!state.session && targetViewId !== 'view-login') {
       targetViewId = 'view-login';
     }
 
     if (state.session && state.session.role === 'company' && targetViewId === 'view-admin') {
-      showToast('Acesso negado: apenas o Administrador pode acessar o painel de assinantes.', 'danger');
+      showToast('Acesso negado: área exclusiva do Administrador do Sistema.', 'danger');
       targetViewId = 'view-home';
     }
 
+    // Registra histórico para os botões "Voltar"
+    if (addToHistory && targetViewId !== 'view-login' && state.currentView !== targetViewId) {
+      state.viewHistory.push(state.currentView);
+      if (state.viewHistory.length > 20) state.viewHistory.shift();
+    }
+
     state.currentView = targetViewId;
+    if (targetViewId !== 'view-login') {
+      sessionStorage.setItem('ponto_active_view', targetViewId);
+    }
+
+    // Atualiza classes de visibilidade
     document.querySelectorAll('.view-section').forEach(sec => sec.classList.remove('active'));
-    document.querySelectorAll('.nav-tab').forEach(tab => tab.classList.remove('active'));
+    document.querySelectorAll('.sidebar-nav-item, .nav-tab').forEach(tab => tab.classList.remove('active'));
 
     const targetSection = document.getElementById(targetViewId);
     if (targetSection) targetSection.classList.add('active');
 
-    const matchingTab = document.querySelector(`.nav-tab[data-target="${targetViewId}"]`);
-    if (matchingTab) matchingTab.classList.add('active');
+    // Destaca aba ativa na sidebar
+    const matchingTabs = document.querySelectorAll(`[data-target="${targetViewId}"]`);
+    matchingTabs.forEach(t => t.classList.add('active'));
 
+    // Atualiza Breadcrumb no Header Superior
+    updateBreadcrumb(targetViewId);
+
+    // Refresh dos dados específicos da tela
     refreshActiveView();
+
+    // Rola para o topo do conteúdo
+    const mainWrap = document.getElementById('app-main-content');
+    if (mainWrap) mainWrap.scrollTop = 0;
+  }
+
+  function updateBreadcrumb(viewId) {
+    const titleEl = document.getElementById('header-breadcrumb-title');
+    if (!titleEl) return;
+
+    const emp = state.employees.find(e => e.id === state.activeEmployeeId);
+    const empName = emp && emp.nome ? emp.nome : `Slot #${state.activeEmployeeId}`;
+
+    const breadcrumbs = {
+      'view-home': 'Início / Colaboradores',
+      'view-cartao': `Cartão de Ponto / ${empName}`,
+      'view-resumo': 'Resumo Geral de Horas',
+      'view-folha': `Folha de Ponto / ${empName}`,
+      'view-admissao': 'Ficha de Admissão de Funcionário',
+      'view-admin': 'Painel de Gestão dos Assinantes (Admin)'
+    };
+
+    titleEl.textContent = breadcrumbs[viewId] || 'PontoGestão Pro';
+  }
+
+  // Volta para a tela anterior
+  function goBack() {
+    if (state.viewHistory.length > 0) {
+      const prev = state.viewHistory.pop();
+      if (prev && prev !== state.currentView) {
+        switchView(prev, false);
+        return;
+      }
+    }
+    // Fallback: volta para a tela inicial
+    goHome();
+  }
+
+  // Volta direto para a tela principal (Home)
+  function goHome() {
+    switchView('view-home');
   }
 
   function refreshActiveView() {
@@ -241,7 +314,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const mrr = tenants
       .filter(t => t.status === 'ativo')
       .reduce((acc, t) => {
-        const cleaned = String(t.valorMensal || '0').replace(/[^\d,.-]/g, '').replace(',', '.');
+        const cleaned = String(t.valorMensal || t.valorMensalidade || '0').replace(/[^\d,.-]/g, '').replace(',', '.');
         const num = parseFloat(cleaned) || 0;
         return acc + num;
       }, 0);
@@ -308,8 +381,8 @@ document.addEventListener('DOMContentLoaded', () => {
           <div>${tenant.email || '-'}</div>
           ${tenant.telefone ? `<small style="color:var(--text-muted);">${tenant.telefone}</small>` : ''}
         </td>
-        <td><span class="badge" style="background:#e0e7ff; color:#3730a3; font-weight:700;">${tenant.plano || 'Padrão'}</span></td>
-        <td style="font-weight: 600;">${tenant.valorMensal || 'R$ 0,00'}</td>
+        <td><span class="badge" style="background:#e0e7ff; color:#3730a3; font-weight:700;">${tenant.plano || 'Profissional'}</span></td>
+        <td style="font-weight: 600;">${tenant.valorMensal || tenant.valorMensalidade || 'R$ 149,90'}</td>
         <td>${tenant.dataVencimento ? tenant.dataVencimento.split('-').reverse().join('/') : 'Dia 10'}</td>
         <td>
           <span class="status-badge ${isBlocked ? 'status-blocked' : 'status-active'}">
@@ -345,7 +418,7 @@ document.addEventListener('DOMContentLoaded', () => {
         StorageManager.impersonateTenant(id);
         updateAuthUI();
         switchView('view-home');
-        showToast('Você entrou no ambiente do assinante selecionado.', 'info');
+        showToast('Você entrou no ambiente da empresa cliente.', 'info');
       });
     });
 
@@ -407,13 +480,12 @@ document.addEventListener('DOMContentLoaded', () => {
       document.getElementById('tenant-edit-cnpj').value = t.cnpj || '';
       document.getElementById('tenant-edit-email').value = t.email || '';
       document.getElementById('tenant-edit-plano').value = t.plano || 'Profissional';
-      document.getElementById('tenant-edit-valor').value = t.valorMensal || 'R$ 149,90';
+      document.getElementById('tenant-edit-valor').value = t.valorMensal || t.valorMensalidade || 'R$ 149,90';
       document.getElementById('tenant-edit-vencimento').value = t.dataVencimento || '';
       document.getElementById('tenant-edit-status').value = t.status || 'ativo';
       document.getElementById('tenant-edit-iniciociclo').value = t.inicioCiclo || '2026-06-21';
-      document.getElementById('tenant-edit-notes').value = t.notas || '';
+      document.getElementById('tenant-edit-notes').value = t.notas || t.notes || '';
 
-      // Na edição, o campo de senha inicial não é obrigatório
       if (pwdGroup) pwdGroup.style.display = 'none';
       if (pwdInput) pwdInput.removeAttribute('required');
     } else {
@@ -475,6 +547,7 @@ document.addEventListener('DOMContentLoaded', () => {
           </div>
           <div class="emp-actions">
             <button class="btn btn-primary btn-sm btn-open-timecard" data-id="${emp.id}">📅 Cartão de Ponto</button>
+            <button class="btn btn-secondary btn-sm btn-open-folha" data-id="${emp.id}">📄 Folha de Ponto</button>
             <button class="btn btn-secondary btn-sm btn-edit-emp" data-id="${emp.id}">✏️ Editar</button>
           </div>
         `;
@@ -496,9 +569,15 @@ document.addEventListener('DOMContentLoaded', () => {
     // Eventos dos botões nos cards
     grid.querySelectorAll('.btn-open-timecard').forEach(btn => {
       btn.addEventListener('click', () => {
-        const id = parseInt(btn.getAttribute('data-id'), 10);
-        state.activeEmployeeId = id;
+        state.activeEmployeeId = parseInt(btn.getAttribute('data-id'), 10);
         switchView('view-cartao');
+      });
+    });
+
+    grid.querySelectorAll('.btn-open-folha').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.activeEmployeeId = parseInt(btn.getAttribute('data-id'), 10);
+        switchView('view-folha');
       });
     });
 
@@ -597,7 +676,6 @@ document.addEventListener('DOMContentLoaded', () => {
     if (totDom) totDom.textContent = computed.totais.dom || '00:00';
     if (totFaltas) totFaltas.textContent = computed.totais.faltas || '00:00';
 
-    // Associa eventos de digitação e auto-formatação
     bindTimecardInputEvents();
   }
 
@@ -697,33 +775,63 @@ document.addEventListener('DOMContentLoaded', () => {
     const elSumDom = document.getElementById('sum-dom');
     const elSumFaltas = document.getElementById('sum-faltas');
 
-    if (elSumAdNot) elSumAdNot.textContent = CalculoPonto.formatMinutesToTime(sumAdNot);
-    if (elSumFeriado) elSumFeriado.textContent = CalculoPonto.formatMinutesToTime(sumFeriado);
-    if (elSumHs50) elSumHs50.textContent = CalculoPonto.formatMinutesToTime(sumHs50);
-    if (elSumHs100) elSumHs100.textContent = CalculoPonto.formatMinutesToTime(sumHs100);
-    if (elSumDom) elSumDom.textContent = CalculoPonto.formatMinutesToTime(sumDom);
-    if (elSumFaltas) elSumFaltas.textContent = CalculoPonto.formatMinutesToTime(sumFaltas);
+    const strAdNot = CalculoPonto.formatMinutesToTime(sumAdNot);
+    const strFeriado = CalculoPonto.formatMinutesToTime(sumFeriado);
+    const strHs50 = CalculoPonto.formatMinutesToTime(sumHs50);
+    const strHs100 = CalculoPonto.formatMinutesToTime(sumHs100);
+    const strDom = CalculoPonto.formatMinutesToTime(sumDom);
+    const strFaltas = CalculoPonto.formatMinutesToTime(sumFaltas);
+
+    if (elSumAdNot) elSumAdNot.textContent = strAdNot;
+    if (elSumFeriado) elSumFeriado.textContent = strFeriado;
+    if (elSumHs50) elSumHs50.textContent = strHs50;
+    if (elSumHs100) elSumHs100.textContent = strHs100;
+    if (elSumDom) elSumDom.textContent = strDom;
+    if (elSumFaltas) elSumFaltas.textContent = strFaltas;
+
+    // Atualiza também os cards de KPI do topo do resumo
+    const kpiAdNot = document.getElementById('kpi-resumo-adnot');
+    const kpiHs50 = document.getElementById('kpi-resumo-hs50');
+    const kpiHs100 = document.getElementById('kpi-resumo-hs100');
+    const kpiFeriado = document.getElementById('kpi-resumo-feriado');
+    const kpiDom = document.getElementById('kpi-resumo-dom');
+    const kpiFaltas = document.getElementById('kpi-resumo-faltas');
+
+    if (kpiAdNot) kpiAdNot.textContent = strAdNot;
+    if (kpiHs50) kpiHs50.textContent = strHs50;
+    if (kpiHs100) kpiHs100.textContent = strHs100;
+    if (kpiFeriado) kpiFeriado.textContent = strFeriado;
+    if (kpiDom) kpiDom.textContent = strDom;
+    if (kpiFaltas) kpiFaltas.textContent = strFaltas;
 
     // Clique no nome para ir direto ao cartão
     tbody.querySelectorAll('.btn-resumo-goto-emp').forEach(btn => {
       btn.addEventListener('click', () => {
-        const id = parseInt(btn.getAttribute('data-id'), 10);
-        state.activeEmployeeId = id;
+        state.activeEmployeeId = parseInt(btn.getAttribute('data-id'), 10);
         switchView('view-cartao');
       });
     });
   }
 
   // ==========================================================================
-  // TELA 5: FOLHA DE PONTO INDIVIDUAL (folhaPonto)
+  // TELA 4: FOLHA DE PONTO INDIVIDUAL (folhaPonto)
   // ==========================================================================
 
   function renderFolhaPontoSingle() {
+    // Atualiza seletor de colaborador na folha
+    const selFolha = document.getElementById('select-folha-employee');
+    if (selFolha) {
+      selFolha.innerHTML = state.employees.map(e => {
+        const label = e.nome ? `${e.id}. ${e.nome} (${e.funcao || 'Geral'})` : `${e.id}. [Slot Vazio]`;
+        return `<option value="${e.id}" ${e.id === state.activeEmployeeId ? 'selected' : ''}>${label}</option>`;
+      }).join('');
+    }
+
     const container = document.getElementById('folha-preview-single');
     if (!container) return;
 
     const emp = state.employees.find(e => e.id === state.activeEmployeeId) || state.employees[0];
-    const refDateObj = new Date(state.company.inicioCiclo);
+    const refDateObj = new Date(state.company.inicioCiclo || '2026-06-21');
     const targetMonthIndex = (refDateObj.getMonth() + 1) % 12;
     const targetYear = targetMonthIndex === 0 ? refDateObj.getFullYear() + 1 : refDateObj.getFullYear();
 
@@ -822,6 +930,71 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // ==========================================================================
+  // EVENTOS DE NAVEGAÇÃO (BOTÕES VOLTAR E INÍCIO)
+  // ==========================================================================
+
+  function bindNavigationEvents() {
+    // Botões Voltar (Header e páginas)
+    document.querySelectorAll('.btn-nav-back').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        goBack();
+      });
+    });
+
+    // Botões Início (Header e páginas)
+    document.querySelectorAll('.btn-nav-home').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        goHome();
+      });
+    });
+
+    // Seletor de Colaborador na Folha de Ponto
+    const selFolha = document.getElementById('select-folha-employee');
+    if (selFolha) {
+      selFolha.addEventListener('change', (e) => {
+        state.activeEmployeeId = parseInt(e.target.value, 10);
+        renderFolhaPontoSingle();
+        updateBreadcrumb('view-folha');
+      });
+    }
+
+    const btnFolhaPrev = document.getElementById('btn-folha-prev');
+    const btnFolhaNext = document.getElementById('btn-folha-next');
+
+    if (btnFolhaPrev) {
+      btnFolhaPrev.addEventListener('click', () => {
+        if (state.activeEmployeeId > 1) {
+          state.activeEmployeeId -= 1;
+          renderFolhaPontoSingle();
+          updateBreadcrumb('view-folha');
+        }
+      });
+    }
+
+    if (btnFolhaNext) {
+      btnFolhaNext.addEventListener('click', () => {
+        if (state.activeEmployeeId < state.employees.length) {
+          state.activeEmployeeId += 1;
+          renderFolhaPontoSingle();
+          updateBreadcrumb('view-folha');
+        }
+      });
+    }
+
+    // Botão PDF na Folha
+    const btnFolhaPdf = document.getElementById('btn-folha-pdf');
+    if (btnFolhaPdf) {
+      btnFolhaPdf.addEventListener('click', () => {
+        const emp = state.employees.find(e => e.id === state.activeEmployeeId);
+        const nomeSanit = (emp?.nome || 'colaborador').replace(/\s+/g, '_');
+        PDFPrintManager.exportToPDF(`Folha_Ponto_${nomeSanit}.pdf`, 'folha-preview-single');
+      });
+    }
+  }
+
+  // ==========================================================================
   // EVENTOS DE AUTENTICAÇÃO E ADMIN
   // ==========================================================================
 
@@ -843,7 +1016,7 @@ document.addEventListener('DOMContentLoaded', () => {
           updateAuthUI();
           if (result.role === 'admin') {
             switchView('view-admin');
-            showToast(`Bem-vindo, Administrador!`, 'success');
+            showToast('Bem-vindo, Administrador!', 'success');
           } else {
             switchView('view-home');
             showToast(`Bem-vindo, ${result.session?.displayName || 'Empresa'}!`, 'success');
@@ -862,6 +1035,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (btnLogout) {
       btnLogout.addEventListener('click', () => {
         StorageManager.logout();
+        sessionStorage.removeItem('ponto_active_view');
         updateAuthUI();
         showToast('Sessão encerrada com sucesso.', 'info');
       });
@@ -993,7 +1167,6 @@ document.addEventListener('DOMContentLoaded', () => {
         const notas = document.getElementById('tenant-edit-notes').value.trim();
 
         if (id) {
-          // Atualização
           const updated = StorageManager.updateTenant(id, {
             razaoSocial,
             cnpj,
@@ -1013,7 +1186,6 @@ document.addEventListener('DOMContentLoaded', () => {
             showToast('Erro ao atualizar assinante.', 'danger');
           }
         } else {
-          // Novo Assinante
           const senha = document.getElementById('tenant-edit-password').value;
           const res = await StorageManager.createTenant({
             razaoSocial,
@@ -1102,20 +1274,20 @@ document.addEventListener('DOMContentLoaded', () => {
   // ==========================================================================
 
   function bindGlobalEvents() {
-    // Navegação de abas
-    document.querySelectorAll('.nav-tab').forEach(tab => {
+    // Navegação pelas abas / menu
+    document.querySelectorAll('.nav-tab, .sidebar-nav-item').forEach(tab => {
       tab.addEventListener('click', () => {
         const target = tab.getAttribute('data-target');
-        switchView(target);
+        if (target) switchView(target);
       });
     });
 
-    // Atalhos do Home
+    // Atalhos da Página Inicial
     const btnQuickFolha = document.getElementById('btn-quick-folha-ponto');
     const btnQuickResumo = document.getElementById('btn-quick-resumo');
     const btnQuickAdm = document.getElementById('btn-quick-admissao');
 
-    if (btnQuickFolha) btnQuickFolha.addEventListener('click', () => openBatchDialog());
+    if (btnQuickFolha) btnQuickFolha.addEventListener('click', () => switchView('view-folha'));
     if (btnQuickResumo) btnQuickResumo.addEventListener('click', () => switchView('view-resumo'));
     if (btnQuickAdm) btnQuickAdm.addEventListener('click', () => switchView('view-admissao'));
 
@@ -1136,12 +1308,13 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     }
 
-    // Seletor de Colaborador no Cartão
+    // Seletor de Colaborador no Cartão de Ponto
     const selectEmp = document.getElementById('select-active-employee');
     if (selectEmp) {
       selectEmp.addEventListener('change', (e) => {
         state.activeEmployeeId = parseInt(e.target.value, 10);
         renderTimecard();
+        updateBreadcrumb('view-cartao');
       });
     }
 
@@ -1154,6 +1327,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (state.activeEmployeeId > 1) {
           state.activeEmployeeId -= 1;
           renderTimecard();
+          updateBreadcrumb('view-cartao');
         }
       });
     }
@@ -1163,6 +1337,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (state.activeEmployeeId < state.employees.length) {
           state.activeEmployeeId += 1;
           renderTimecard();
+          updateBreadcrumb('view-cartao');
         }
       });
     }
@@ -1465,7 +1640,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const ctpsSerie = document.getElementById('adm-ctps-serie').value.trim();
     const ctpsFormat = ctpsNum ? `${ctpsNum}${ctpsSerie ? '/' + ctpsSerie : ''}` : '';
 
-    // Encontra um slot vazio ou o primeiro disponível
     let slot = state.employees.find(e => !e.nome || !e.nome.trim());
     if (slot) {
       slot.nome = nome;
