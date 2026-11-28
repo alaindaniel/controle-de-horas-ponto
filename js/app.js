@@ -37,6 +37,7 @@ document.addEventListener('DOMContentLoaded', () => {
     bindRemoveEmployeeEvents();
     bindAuditEvents();
     bindAuthAndAdminEvents();
+    setupSaveStatusIndicator();
     updateAuthUI();
   }
 
@@ -309,10 +310,119 @@ document.addEventListener('DOMContentLoaded', () => {
   // PAINEL ADMINISTRATIVO (SUPER ADMIN)
   // ==========================================================================
 
-  function renderAdminPanel() {
+  
+  // Indicador de Sincronização / Salvamento na Nuvem
+  function setupSaveStatusIndicator() {
+    const pill = document.getElementById('save-status-indicator');
+    const icon = document.getElementById('save-status-icon');
+    const text = document.getElementById('save-status-text');
+    if (!pill || !icon || !text) return;
+
+    StorageManager.onStatusChange(({ status, message }) => {
+      pill.className = 'header-pill save-status-pill';
+      if (status === 'saved') {
+        pill.classList.add('save-synced');
+        icon.textContent = '✓';
+        text.textContent = 'Salvo';
+        pill.title = message || 'Dados salvos no servidor com sucesso';
+      } else if (status === 'saving') {
+        pill.classList.add('save-saving');
+        icon.textContent = '⏳';
+        text.textContent = 'Salvando...';
+        pill.title = message || 'Enviando alterações para a nuvem';
+      } else if (status === 'offline') {
+        pill.classList.add('save-offline');
+        icon.textContent = '⚡';
+        text.textContent = 'Offline';
+        pill.title = message || 'Sem internet: dados guardados neste aparelho';
+      } else if (status === 'error') {
+        pill.classList.add('save-error');
+        icon.textContent = '⚠️';
+        text.textContent = 'Erro ao salvar';
+        pill.title = message || 'Erro ao sincronizar';
+      }
+    });
+  }
+
+  function showGeneratedPasswordModal(senha) {
+    const modal = document.getElementById('modal-show-generated-password');
+    const box = document.getElementById('box-generated-password');
+    const btnCopy = document.getElementById('btn-copy-generated-password');
+    if (!modal || !box) {
+      alert('Nova Senha Gerada: ' + senha);
+      return;
+    }
+    box.textContent = senha;
+    if (btnCopy) {
+      btnCopy.onclick = () => {
+        navigator.clipboard.writeText(senha).then(() => {
+          showToast('Senha copiada para a área de transferência!', 'success');
+        }).catch(() => {
+          showToast('Não foi possível copiar automaticamente.', 'warning');
+        });
+      };
+    }
+    modal.classList.add('active');
+  }
+
+  let pendingDeleteTenant = null;
+  function openConfirmDeleteTenantModal(tenant) {
+    const modal = document.getElementById('modal-confirm-delete-tenant');
+    const nameEl = document.getElementById('delete-tenant-target-name');
+    const expEl = document.getElementById('delete-tenant-expected-cnpj');
+    const inp = document.getElementById('inp-confirm-delete-cnpj');
+    const btn = document.getElementById('btn-confirm-delete-tenant-btn');
+    if (!modal) return;
+
+    pendingDeleteTenant = tenant;
+    const cleanCnpj = (tenant.cnpj || '').replace(/\D/g, '');
+
+    if (nameEl) nameEl.textContent = tenant.razaoSocial;
+    if (expEl) expEl.textContent = 'CNPJ esperado: ' + (tenant.cnpj || cleanCnpj);
+    if (inp) {
+      inp.value = '';
+      inp.focus();
+    }
+    if (btn) {
+      btn.disabled = true;
+      btn.style.opacity = '0.5';
+    }
+
+    if (inp && btn) {
+      inp.oninput = (e) => {
+        const val = e.target.value.replace(/\D/g, '');
+        if (val === cleanCnpj) {
+          btn.disabled = false;
+          btn.style.opacity = '1';
+        } else {
+          btn.disabled = true;
+          btn.style.opacity = '0.5';
+        }
+      };
+    }
+
+    if (btn) {
+      btn.onclick = async () => {
+        if (!pendingDeleteTenant) return;
+        const res = await StorageManager.deleteTenant(pendingDeleteTenant.id, cleanCnpj);
+        if (res.success) {
+          modal.classList.remove('active');
+          showToast(`Loja "${pendingDeleteTenant.razaoSocial}" excluída definitivamente.`, 'success');
+          pendingDeleteTenant = null;
+          renderAdminPanel();
+        } else {
+          showToast(res.error || 'Erro ao excluir loja.', 'danger');
+        }
+      };
+    }
+
+    modal.classList.add('active');
+  }
+
+  async function renderAdminPanel() {
     if (!state.session || state.session.role !== 'admin') return;
 
-    const tenants = StorageManager.getTenants();
+    const tenants = await StorageManager.getTenants();
 
     // KPIs do SaaS
     const totalTenants = tenants.length;
@@ -379,25 +489,28 @@ document.addEventListener('DOMContentLoaded', () => {
     filtered.forEach(tenant => {
       const tr = document.createElement('tr');
       const isBlocked = tenant.status === 'bloqueado';
+      const isVencido = tenant.assinatura === 'vencido';
+
+      let statusBadgeHtml = '<span class="status-badge status-active">✅ Ativo</span>';
+      if (isBlocked) {
+        statusBadgeHtml = '<span class="status-badge status-blocked">⛔ Bloqueado</span>';
+      } else if (isVencido) {
+        statusBadgeHtml = '<span class="status-badge status-blocked" style="background:#fee2e2; color:#b91c1c;">⚠️ Vencido</span>';
+      }
 
       tr.innerHTML = `
         <td>
-          <div style="font-weight: 700; color: var(--text-color);">${tenant.razaoSocial}</div>
+          <div style="font-weight: 700; color: var(--text-color);">${escapeHtml(tenant.razaoSocial)}</div>
           <div style="font-size: 0.75rem; color: var(--text-muted);">ID: ${tenant.id}</div>
         </td>
-        <td><code>${tenant.cnpj}</code></td>
+        <td><code>${escapeHtml(tenant.cnpj)}</code></td>
         <td>
-          <div>${tenant.email || '-'}</div>
-          ${tenant.telefone ? `<small style="color:var(--text-muted);">${tenant.telefone}</small>` : ''}
+          <div>${escapeHtml(tenant.email || '-')}</div>
         </td>
-        <td><span class="badge" style="background:#e0e7ff; color:#3730a3; font-weight:700;">${tenant.plano || 'Profissional'}</span></td>
-        <td style="font-weight: 600;">${tenant.valorMensal || tenant.valorMensalidade || 'R$ 149,90'}</td>
-        <td>${tenant.dataVencimento ? tenant.dataVencimento.split('-').reverse().join('/') : 'Dia 10'}</td>
-        <td>
-          <span class="status-badge ${isBlocked ? 'status-blocked' : 'status-active'}">
-            ${isBlocked ? '⛔ Bloqueado' : '✅ Ativo'}
-          </span>
-        </td>
+        <td><span class="badge" style="background:#e0e7ff; color:#3730a3; font-weight:700;">${escapeHtml(tenant.plano || 'Profissional')}</span></td>
+        <td style="font-weight: 600;">${escapeHtml(tenant.valorMensalidade || tenant.valorMensal || 'R$ 149,90')}</td>
+        <td>${tenant.vencimento ? tenant.vencimento.split('-').reverse().join('/') : '-'}</td>
+        <td>${statusBadgeHtml}</td>
         <td style="text-align: center; white-space: nowrap;">
           <button class="btn btn-primary btn-sm btn-action-impersonate" data-id="${tenant.id}" title="Acessar conta da empresa em modo suporte">
             👁️ Acessar
@@ -408,7 +521,7 @@ document.addEventListener('DOMContentLoaded', () => {
           <button class="btn ${isBlocked ? 'btn-success' : 'btn-warning'} btn-sm btn-action-toggle-status" data-id="${tenant.id}" title="${isBlocked ? 'Liberar Acesso' : 'Suspender/Bloquear Acesso'}">
             ${isBlocked ? '🔓 Liberar' : '🔒 Bloquear'}
           </button>
-          <button class="btn btn-secondary btn-sm btn-action-reset-pass" data-id="${tenant.id}" title="Definir nova senha">
+          <button class="btn btn-secondary btn-sm btn-action-reset-pass" data-id="${tenant.id}" title="Redefinir Senha da Loja">
             🔑
           </button>
           <button class="btn btn-danger btn-sm btn-action-delete-tenant" data-id="${tenant.id}" title="Excluir assinante e seus dados">
@@ -422,38 +535,50 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Associa eventos da tabela de assinantes
     tbody.querySelectorAll('.btn-action-impersonate').forEach(btn => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', async () => {
         const id = btn.getAttribute('data-id');
-        StorageManager.impersonateTenant(id);
-        updateAuthUI();
-        switchView('view-home');
-        showToast('Você entrou no ambiente da empresa cliente.', 'info');
+        const res = await StorageManager.impersonateTenant(id);
+        if (res.success) {
+          updateAuthUI();
+          reloadTenantData();
+          switchView('view-home');
+          showToast(`Você entrou na conta de "${res.tenant?.razaoSocial || 'Cliente'}" em modo de suporte.`, 'info');
+        } else {
+          showToast(res.error || 'Erro ao entrar na conta.', 'danger');
+        }
       });
     });
 
     tbody.querySelectorAll('.btn-action-edit-tenant').forEach(btn => {
       btn.addEventListener('click', () => {
         const id = btn.getAttribute('data-id');
-        openTenantEditModal(id);
+        openTenantEditModal(id, tenants);
       });
     });
 
     tbody.querySelectorAll('.btn-action-toggle-status').forEach(btn => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', async () => {
         const id = btn.getAttribute('data-id');
-        const t = tenants.find(x => x.id === id);
-        if (!t) return;
-        const newStatus = t.status === 'ativo' ? 'bloqueado' : 'ativo';
-        StorageManager.updateTenant(id, { status: newStatus });
-        renderAdminPanel();
-        showToast(`Assinante ${t.razaoSocial} agora está: ${newStatus.toUpperCase()}`, newStatus === 'ativo' ? 'success' : 'warning');
+        const newStatus = await StorageManager.toggleTenantStatus(id);
+        if (newStatus) {
+          renderAdminPanel();
+          showToast(`Status da empresa atualizado para: ${newStatus.toUpperCase()}`, newStatus === 'ativo' ? 'success' : 'warning');
+        } else {
+          showToast('Erro ao atualizar status da empresa.', 'danger');
+        }
       });
     });
 
     tbody.querySelectorAll('.btn-action-reset-pass').forEach(btn => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', async () => {
         const id = btn.getAttribute('data-id');
-        openTenantResetPasswordModal(id);
+        const t = tenants.find(x => x.id === id);
+        const res = await StorageManager.resetTenantPassword(id);
+        if (res.success && res.novaSenha) {
+          showGeneratedPasswordModal(res.novaSenha);
+        } else {
+          showToast(res.error || 'Erro ao redefinir senha.', 'danger');
+        }
       });
     });
 
@@ -462,16 +587,12 @@ document.addEventListener('DOMContentLoaded', () => {
         const id = btn.getAttribute('data-id');
         const t = tenants.find(x => x.id === id);
         if (!t) return;
-        if (confirm(`Atenção: Tem certeza de que deseja EXCLUIR definitivamente o assinante "${t.razaoSocial}" e todos os seus colaboradores e registros de ponto?\nEssa operação não pode ser desfeita.`)) {
-          StorageManager.deleteTenant(id);
-          renderAdminPanel();
-          showToast(`Assinante "${t.razaoSocial}" excluído com sucesso.`, 'success');
-        }
+        openConfirmDeleteTenantModal(t);
       });
     });
   }
 
-  function openTenantEditModal(tenantId = null) {
+  function openTenantEditModal(tenantId = null, tenantsList = []) {
     const modal = document.getElementById('modal-tenant-edit');
     const titleEl = document.getElementById('modal-tenant-title');
     const pwdGroup = document.getElementById('tenant-password-group');
@@ -480,33 +601,30 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('tenant-edit-id').value = tenantId || '';
 
     if (tenantId) {
-      const tenants = StorageManager.getTenants();
-      const t = tenants.find(x => x.id === tenantId);
+      const t = tenantsList.find(x => x.id === tenantId);
       if (!t) return;
 
-      titleEl.textContent = `✏️ Editar Assinante: ${t.razaoSocial}`;
+      titleEl.textContent = `✏️ Editar Loja: ${t.razaoSocial}`;
       document.getElementById('tenant-edit-razao').value = t.razaoSocial || '';
       document.getElementById('tenant-edit-cnpj').value = t.cnpj || '';
       document.getElementById('tenant-edit-email').value = t.email || '';
       document.getElementById('tenant-edit-plano').value = t.plano || 'Profissional';
-      document.getElementById('tenant-edit-valor').value = t.valorMensal || t.valorMensalidade || 'R$ 149,90';
-      document.getElementById('tenant-edit-vencimento').value = t.dataVencimento || '';
+      document.getElementById('tenant-edit-valor').value = t.valorMensalidade || t.valorMensal || 'R$ 149,90';
+      document.getElementById('tenant-edit-vencimento').value = t.vencimento || '';
       document.getElementById('tenant-edit-status').value = t.status || 'ativo';
-      document.getElementById('tenant-edit-iniciociclo').value = t.inicioCiclo || '2026-06-21';
-      document.getElementById('tenant-edit-notes').value = t.notas || t.notes || '';
+      document.getElementById('tenant-edit-notes').value = t.notes || '';
 
       if (pwdGroup) pwdGroup.style.display = 'none';
       if (pwdInput) pwdInput.removeAttribute('required');
     } else {
-      titleEl.textContent = '➕ Cadastrar Novo Assinante';
+      titleEl.textContent = '➕ Cadastrar Nova Loja';
       document.getElementById('form-tenant-edit').reset();
       document.getElementById('tenant-edit-id').value = '';
       document.getElementById('tenant-edit-plano').value = 'Profissional';
       document.getElementById('tenant-edit-valor').value = 'R$ 149,90';
       document.getElementById('tenant-edit-status').value = 'ativo';
-      document.getElementById('tenant-edit-iniciociclo').value = '2026-06-21';
       if (pwdGroup) pwdGroup.style.display = 'block';
-      if (pwdInput) pwdInput.value = '123456';
+      if (pwdInput) pwdInput.value = '';
     }
 
     modal.classList.add('active');
@@ -1177,52 +1295,52 @@ document.addEventListener('DOMContentLoaded', () => {
         const cnpj = document.getElementById('tenant-edit-cnpj').value.trim();
         const email = document.getElementById('tenant-edit-email').value.trim();
         const plano = document.getElementById('tenant-edit-plano').value;
-        const valorMensal = document.getElementById('tenant-edit-valor').value.trim();
-        const dataVencimento = document.getElementById('tenant-edit-vencimento').value;
+        const valorMensalidade = document.getElementById('tenant-edit-valor').value.trim();
+        const vencimento = document.getElementById('tenant-edit-vencimento').value;
         const status = document.getElementById('tenant-edit-status').value;
-        const inicioCiclo = document.getElementById('tenant-edit-iniciociclo').value;
-        const notas = document.getElementById('tenant-edit-notes').value.trim();
+        const notes = document.getElementById('tenant-edit-notes').value.trim();
 
         if (id) {
-          const updated = StorageManager.updateTenant(id, {
+          const res = await StorageManager.updateTenant(id, {
             razaoSocial,
             cnpj,
             email,
             plano,
-            valorMensal,
-            dataVencimento,
+            valorMensalidade,
+            vencimento,
             status,
-            inicioCiclo,
-            notas
+            notes
           });
-          if (updated) {
+          if (res.success) {
             document.getElementById('modal-tenant-edit').classList.remove('active');
             renderAdminPanel();
-            showToast('Assinante atualizado com sucesso!', 'success');
+            showToast('Loja atualizada com sucesso!', 'success');
           } else {
-            showToast('Erro ao atualizar assinante.', 'danger');
+            showToast(res.error || 'Erro ao atualizar dados da loja.', 'danger');
           }
         } else {
-          const senha = document.getElementById('tenant-edit-password').value;
+          const senha = document.getElementById('tenant-edit-password').value.trim();
           const res = await StorageManager.createTenant({
             razaoSocial,
             cnpj,
             email,
-            senha,
+            senha: senha || undefined,
             plano,
-            valorMensal,
-            dataVencimento,
+            valorMensalidade,
+            vencimento,
             status,
-            inicioCiclo,
-            notas
+            notes
           });
 
           if (res.success) {
             document.getElementById('modal-tenant-edit').classList.remove('active');
             renderAdminPanel();
-            showToast(`Assinante "${razaoSocial}" cadastrado com sucesso!`, 'success');
+            showToast(`Loja "${razaoSocial}" cadastrada com sucesso!`, 'success');
+            if (res.senhaInicial) {
+              showGeneratedPasswordModal(res.senhaInicial);
+            }
           } else {
-            showToast(res.error || 'Erro ao cadastrar assinante.', 'danger');
+            showToast(res.error || 'Erro ao cadastrar loja.', 'danger');
           }
         }
       });
@@ -1257,9 +1375,22 @@ document.addEventListener('DOMContentLoaded', () => {
     const fileImportGlobal = document.getElementById('file-import-global');
 
     if (btnExportGlobal) {
-      btnExportGlobal.addEventListener('click', () => {
-        StorageManager.exportGlobalBackup();
-        showToast('Backup global do sistema baixado com sucesso!', 'success');
+      btnExportGlobal.addEventListener('click', async () => {
+        try {
+          const jsonStr = await StorageManager.exportGlobalBackup();
+          const blob = new Blob([jsonStr], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `backup_ponto_${new Date().toISOString().slice(0, 10)}.json`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+          showToast('Backup do servidor baixado com sucesso!', 'success');
+        } catch (err) {
+          showToast(err.message || 'Erro ao baixar backup.', 'danger');
+        }
       });
     }
 

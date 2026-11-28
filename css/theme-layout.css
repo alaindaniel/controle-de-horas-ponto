@@ -665,3 +665,104 @@ body.not-authenticated .app-main-wrapper {
   border-radius: 4px;
   border: 1px solid #bbf7d0;
 }
+
+/* ==========================================================================
+   7. INDICADOR DE SINCRONIZAÇÃO E SALVAMENTO (NUVEM / OFFLINE)
+   ========================================================================== */
+.save-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 6px 12px;
+  border-radius: 999px;
+  transition: all 0.25s ease;
+  user-select: none;
+}
+
+.save-status-pill.save-synced {
+  background-color: #ecfdf5;
+  color: #047857;
+  border: 1px solid #a7f3d0;
+}
+
+.save-status-pill.save-saving {
+  background-color: #eff6ff;
+  color: #1d4ed8;
+  border: 1px solid #bfdbfe;
+  animation: pulse-saving 1.2s infinite ease-in-out;
+}
+
+.save-status-pill.save-offline {
+  background-color: #fffbeb;
+  color: #b45309;
+  border: 1px solid #fde68a;
+}
+
+.save-status-pill.save-error {
+  background-color: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+}
+
+@keyframes pulse-saving {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+
+/* ==========================================================================
+   8. RESPONSIVIDADE MOBILE (TELAS DE ~375PX A 480PX)
+   ========================================================================== */
+@media (max-width: 600px) {
+  .app-content-body {
+    padding: 12px 10px;
+  }
+  .app-top-header {
+    padding: 8px 12px;
+    gap: 8px;
+  }
+  .save-status-pill {
+    padding: 4px 8px;
+    font-size: 0.72rem;
+  }
+  .header-pill {
+    padding: 4px 8px;
+  }
+  .view-page-header {
+    padding: 12px;
+    gap: 10px;
+  }
+  .view-page-title {
+    font-size: 1.15rem;
+  }
+  .table-container {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    border-radius: 8px;
+  }
+  .timecard-table th,
+  .timecard-table td {
+    padding: 6px 4px;
+    font-size: 0.78rem;
+  }
+  .timecard-table input[type="text"] {
+    font-size: 16px !important; /* Evita zoom automático no mobile */
+    min-width: 52px;
+    padding: 4px 2px;
+    text-align: center;
+  }
+  .btn {
+    min-height: 40px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .resumo-kpis-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .modal-dialog {
+    margin: 10px;
+    max-height: 90vh;
+  }
+}

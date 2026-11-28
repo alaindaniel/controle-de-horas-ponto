@@ -1,0 +1,9 @@
+.git
+.chat_history
+.env
+data
+tests
+scripts
+**/node_modules
+*.ods
+*.md

@@ -119,7 +119,13 @@
           </div>
         </div>
 
-        <div class="top-header-right">
+                <div class="top-header-right">
+          <!-- Indicador de Status de Salvamento / Nuvem -->
+          <div class="header-pill save-status-pill" id="save-status-indicator" title="Status de sincronização">
+            <span class="save-status-icon" id="save-status-icon">✓</span>
+            <span class="save-status-text" id="save-status-text">Salvo</span>
+          </div>
+
           <!-- Pílula da Empresa -->
           <div class="header-pill company-pill" id="header-company-info">
             <span class="pill-icon">🏢</span>
@@ -167,8 +173,8 @@
 
               <form id="form-login">
                 <div class="form-group">
-                  <label class="form-label" for="login-identifier">CNPJ, Razão Social ou E-mail</label>
-                  <input type="text" id="login-identifier" class="form-control" placeholder="CNPJ, Razão Social ou E-mail" required autofocus>
+                  <label class="form-label" for="login-identifier">CNPJ ou E-mail da Loja (ou Usuário Admin)</label>
+                  <input type="text" id="login-identifier" class="form-control" placeholder="CNPJ, E-mail ou Usuário" required autofocus>
                 </div>
 
                 <div class="form-group">
@@ -181,12 +187,8 @@
                 </button>
               </form>
 
-              <div class="login-demo-box">
-                <strong>🔑 Credenciais de Demonstração / Acesso:</strong>
-                <ul>
-                  <li><strong>Assinante Demo:</strong> <code>64.864.904/0001-48</code> | Senha: <code>123456</code></li>
-                  <li><strong>Administrador:</strong> <code>admin</code> | Senha: <code>admin123</code></li>
-                </ul>
+              <div class="login-secure-notice" style="margin-top: 18px; padding: 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 0.8rem; color: #64748b; text-align: center;">
+                🔒 Sistema protegido com isolamento seguro por empresa.
               </div>
             </div>
           </div>
@@ -1345,12 +1347,67 @@
     </div>
   </div>
 
+  
+  <!-- Modal: Exibição de Senha Gerada (Admin) -->
+  <div class="modal-backdrop" id="modal-show-generated-password">
+    <div class="modal-dialog" style="max-width: 480px;">
+      <div class="modal-header" style="background: #10b981; color: white;">
+        <h3 class="modal-title" style="color: white;">🔑 Senha Gerada com Sucesso</h3>
+        <button class="btn btn-sm btn-secondary btn-close-modal" style="color: white; border-color: rgba(255,255,255,0.4);">✖</button>
+      </div>
+      <div class="modal-body" style="text-align: center; padding: 24px 16px;">
+        <p style="font-size: 0.875rem; color: #334155; margin-bottom: 12px;">
+          Copie a senha abaixo agora e entregue ao responsável da loja. Por segurança, ela <strong>não será exibida novamente</strong>:
+        </p>
+        <div style="background: #f1f5f9; border: 2px dashed #059669; border-radius: 10px; padding: 14px; font-family: monospace; font-size: 1.5rem; font-weight: 800; letter-spacing: 2px; color: #065f46; margin-bottom: 16px;" id="box-generated-password">
+          ------
+        </div>
+        <button type="button" class="btn btn-primary btn-lg" id="btn-copy-generated-password" style="width: 100%;">
+          📋 Copiar Senha para a Área de Transferência
+        </button>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary btn-close-modal">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Confirmação de Exclusão de Loja com CNPJ -->
+  <div class="modal-backdrop" id="modal-confirm-delete-tenant">
+    <div class="modal-dialog" style="max-width: 500px;">
+      <div class="modal-header" style="border-bottom: 2px solid #ef4444;">
+        <h3 class="modal-title" style="color: #b91c1c;">🚨 Excluir Loja Definitivamente</h3>
+        <button class="btn btn-sm btn-secondary btn-close-modal">✖</button>
+      </div>
+      <div class="modal-body">
+        <div style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 12px; margin-bottom: 14px;">
+          <strong style="color: #991b1b; display: block; margin-bottom: 4px;">Atenção: Ação Irreversível!</strong>
+          <p style="font-size: 0.825rem; color: #7f1d1d; margin: 0;">
+            Você está prestes a excluir a loja <strong id="delete-tenant-target-name">-</strong> e todos os seus registros de funcionários e ponto.
+          </p>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="inp-confirm-delete-cnpj">Para confirmar, digite o CNPJ da loja (somente números):</label>
+          <input type="text" id="inp-confirm-delete-cnpj" class="form-control" placeholder="CNPJ da loja" autocomplete="off" style="font-weight: bold; text-align: center; letter-spacing: 1px;">
+          <small id="delete-tenant-expected-cnpj" style="color: #64748b; font-size: 0.75rem; margin-top: 4px; display: block;">CNPJ esperado: -</small>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary btn-close-modal">Cancelar</button>
+        <button type="button" class="btn btn-danger" id="btn-confirm-delete-tenant-btn" disabled style="opacity: 0.5;">
+          🗑️ Excluir Loja Permanentemente
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- Container de Toasts -->
   <div class="toast-container" id="toast-container"></div>
 
   <!-- SCRIPTS DA APLICAÇÃO -->
   <script src="js/data.js"></script>
   <script src="js/engine.js"></script>
+  <script src="js/config.js"></script>
   <script src="js/storage.js"></script>
   <script src="js/pdf-print.js"></script>
   <script src="js/app.js"></script>
