@@ -9,8 +9,17 @@ services:
     volumes:
       - ./data:/data   # banco SQLite — FAÇA BACKUP desta pasta
 
-  # Túnel Cloudflare para acesso externo seguro (HTTPS gratuito) sem abrir portas no roteador
-  # Para ativar, preencha CLOUDFLARE_TUNNEL_TOKEN no .env e rode: docker compose --profile tunnel up -d
+  # Túnel rápido gratuito Cloudflare (sem domínio próprio — fase de testes via GitHub Pages)
+  quick-tunnel:
+    image: cloudflare/cloudflared:latest
+    container_name: controle-ponto-quick-tunnel
+    restart: unless-stopped
+    command: tunnel --no-autoupdate --url http://ponto-api:3000
+    depends_on:
+      - ponto-api
+
+  # Túnel fixo Cloudflare com domínio próprio (produção definitiva)
+  # Para ativar quando tiver domínio: preencha CLOUDFLARE_TUNNEL_TOKEN no .env, pare o quick-tunnel e rode: docker compose --profile tunnel up -d
   tunnel:
     image: cloudflare/cloudflared:latest
     container_name: controle-ponto-tunnel

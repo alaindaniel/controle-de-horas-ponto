@@ -8,8 +8,12 @@
 
 O sistema está instalado e funcionando no seu servidor local (**servidor-1**), ligado 24 horas.
 
-* **Endereço na sua rede local (computador ou celular conectado no Wi-Fi):**  
+* **Endereço pela Internet (fase de testes pelo computador ou celular no 4G/5G):**  
+  👉 **`https://alaindaniel.github.io/controle-de-horas-ponto/`**
+* **Endereço direto na sua rede local (Wi-Fi da empresa/casa, funciona até sem internet):**  
   👉 **`http://192.168.1.11:3000`**
+
+> **Observação sobre o link de testes (`alaindaniel.github.io`):** Ambos os endereços usam **exatamente o mesmo banco de dados** no seu `servidor-1`. Enquanto você ainda não tem um domínio próprio comprado, a ponte segura (HTTPS) entre o GitHub Pages e o seu servidor usa um túnel gratuito da Cloudflare. Se faltar luz e o `servidor-1` reiniciar, o endereço interno (`192.168.1.11:3000`) continua igual na hora, mas o túnel gratuito gera um código novo — basta pedir no chat *"atualize o túnel do GitHub Pages"* (ou conectar seu domínio definitivo na seção 9).
 
 ### 🔑 Seus Dados de Acesso (Administrador / Dono):
 * **Usuário:** `admin` (ou seu e-mail: `alain@pontogestao.com.br`)
@@ -38,7 +42,7 @@ Quando você fechar uma nova venda/mensalidade para uma loja ou padaria:
    * O sistema mostrará uma tela com a **Senha Gerada**. Copie essa senha.
    * Envie para o seu cliente (WhatsApp ou e-mail):
      > *"Olá! Seu sistema de ponto está pronto.  
-     > **Acesso:** http://192.168.1.11:3000  
+     > **Acesso:** https://alaindaniel.github.io/controle-de-horas-ponto/  
      > **Login:** [CNPJ da loja ou e-mail]  
      > **Senha:** [A senha que você gerou]"*
 

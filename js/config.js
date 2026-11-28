@@ -1,10 +1,22 @@
 /**
  * Configuração da API do PontoGestão SaaS
- * API_BASE_URL: Vazio para usar a mesma origem (quando o site é servido pelo backend Node).
- * Ou URL completa (ex: 'http://192.168.1.100:3000' ou 'https://app.seudominio.com.br') quando rodando em outro host.
+ * - Mesma origem ('') quando servido diretamente pelo backend (ex: http://192.168.1.11:3000 ou pelo próprio túnel/domínio).
+ * - Aponta automaticamente para o túnel HTTPS seguro do servidor-1 quando aberto pelo GitHub Pages (alaindaniel.github.io).
  */
+const GITHUB_PAGES_API_URL = 'https://job-were-fossil-experts.trycloudflare.com';
+
+function resolveApiBaseUrl() {
+  if (typeof window === 'undefined') return '';
+  if (window.PONTO_API_URL) return window.PONTO_API_URL;
+  const host = (window.location && window.location.hostname) ? window.location.hostname.toLowerCase() : '';
+  if (host.endsWith('.github.io')) {
+    return GITHUB_PAGES_API_URL;
+  }
+  return '';
+}
+
 const CONFIG = {
-  API_BASE_URL: (typeof window !== 'undefined' && window.PONTO_API_URL) ? window.PONTO_API_URL : ''
+  API_BASE_URL: resolveApiBaseUrl()
 };
 
 if (typeof module !== 'undefined' && module.exports) {
